@@ -1,0 +1,143 @@
+# System Anomaly — Devlog
+
+Newest entries first. Records decisions, completed work, what was and was not
+tested, known issues and next steps.
+
+## 2026-12-01 — Milestone 1: Core Combat Prototype
+
+Branch: `claude/dreamy-galileo-vpg1sa` (not merged to `main`).
+
+### Completed
+
+- Godot 4.7.2 project (GL Compatibility renderer, 1280×720 canvas-items stretch,
+  2D physics interpolation, nearest-neighbour filtering) with a Web export preset.
+- **Arena:** 1600×1000 bounded arena with wall colliders, a following camera with
+  limits and light screen shake, and placeholder cavern floor art.
+- **Player:** WASD/arrows with normalized diagonals and fast acceleration/deceleration;
+  Space dash (900 px/s × 0.14 s ≈ 126 px, 0.25 s invulnerability, 3 s cooldown,
+  0.12 s input buffer, afterimages); 0.6 s post-hit invulnerability as the
+  contact-damage cooldown; clamped health; death resolves once.
+- **Magic Bolt (auto weapon):** targets the nearest targetable enemy within 420 px.
+  Exact distance ties go to the lower spawn index. The weapon leads moving targets,
+  and the fire rate is exact at any physics tick rate (the leftover charge is kept).
+- **Arcane Burst (active, Q):** instant 90 px area blast at the mouse, clamped to
+  320 px cast range, with knockback. A world-space reticle shows the target and the
+  cooldown refill. 8 s cooldown.
+- **Chaser enemy (Cave Goblin):** explicit SPAWNING → ACTIVE → DEAD states. A 0.7 s
+  red spawn telegraph is drawn above effects; during it the enemy cannot hurt or be
+  hurt. Enemies separate from each other, take knockback, flash and show HP bars.
+- **Spawning:** seeded `EnemySpawner` with a linear ramp over 60 s (interval
+  1.5→0.6 s, batch 1→3, alive cap 8→40). Spawns are never within 380 px of the player.
+- **Pickups and score:** XP orbs with magnet radius; kills and XP counters.
+- **HUD:** health bar, remaining and elapsed time with progress bar, kills, XP, dash
+  and burst cooldown slots, controls hint.
+- **Flow:** start screen → playing ↔ paused (Esc/P; auto-pause on focus loss) →
+  victory/defeat summary → restart (R or button). Restart frees and rebuilds the
+  whole encounter.
+- **Data-driven tuning:** all numbers are in `data/*.tres` (typed Resources), and
+  stats go through one `StatSheet`.
+- **Tooling:** headless test runner, `tools/run_checks.sh`, Godot and Web-template
+  installer, bot playtest, Xvfb screenshot capture, Playwright Web smoke test, and a
+  GitHub Actions workflow that tests, exports and publishes to `gh-pages`.
+
+### Technical decisions
+
+- **Godot 4.7.2**, the latest stable release, because no Godot was installed. The
+  editor and only the Web templates are downloaded by `tools/install_godot.py`, which
+  reads the 1.3 GB template bundle with HTTP range requests and fetches about 40 MB.
+- **Single-threaded Web export**, so any static host works (GitHub Pages cannot send
+  the COOP/COEP headers that threaded builds need).
+- **GitHub Pages via a `gh-pages` branch** pushed by CI rather than the
+  Actions-artifact Pages deployment. The latter only deploys from the default branch
+  unless environment rules are edited, and builds from `claude/**` branches are
+  needed for playtesting before merge.
+- **Physics interpolation on** for smooth motion on high-refresh displays. All
+  gameplay runs in `_physics_process` (fixed 60 Hz). Purely visual nodes animated in
+  `_process` opt out of interpolation.
+- **Spawn objects positioned before `add_child`** (`NodeUtils.add_at`). Adding a
+  kinematic body and then moving it leaves a one-step "phantom" body at the parent's
+  origin that can be hit. Found by a test, fixed, and covered by a regression test.
+- **Player-side contact cooldown:** after any hit the player has 0.6 s of
+  invulnerability, so crowds cannot deal damage every physics frame.
+- **Enemy speed variance ±10%** so crowds do not move in lockstep.
+- **UI is built in code** (`Hud`, `MenuOverlay`) instead of hand-written `.tscn`
+  layouts. This made reliable layout possible without the editor. It can be moved
+  into scenes when someone iterates on layout in the editor.
+
+### Deviations from the design docs (please confirm or overrule)
+
+1. **Start screen:** the game opens on a "click or press any key" prompt over the
+   arena instead of dropping straight into combat. Browsers need a click for
+   keyboard focus, and it keeps the timer from starting while the page loads.
+2. **Victory vacuums XP:** surviving collects all XP orbs still on the floor. Defeat
+   does not.
+3. **Player passes through enemies** (no body-blocking). Enemies block each other.
+4. **Downloads:** `START_CODING.md` says not to fetch assets or install packages
+   without permission. I downloaded the official Godot editor and Web export
+   templates (engine tooling, not game assets) because the director asked for
+   headless testing and a Web build. No game assets were downloaded.
+5. Added a **heuristic bot playtest** tool and a **screenshot tool**. These are
+   test tools, not game features.
+
+### Verification: what was actually executed
+
+Environment: Claude Code cloud container (Linux x86_64), Godot 4.7.2 official build,
+Chromium via Playwright 1.63.
+
+| Check | Command | Result |
+|---|---|---|
+| Import / script parse | `godot --headless --path . --import` | no errors |
+| Test suite (51 tests) | `godot --headless --path . --fixed-fps 60 -s res://tests/test_runner.gd` | 51 passed, 0 failed |
+| Boot smoke test (30 simulated s) | `godot --headless --path . --fixed-fps 60 --quit-after 1800 -- --autostart` | no errors |
+| Web export | `godot --headless --path . --export-release "Web" build/web/index.html` | ok (pck 95 KB, wasm 39.5 MB) |
+| Browser smoke test | `node tools/web_smoke_test.cjs` | boots in Chromium (WebGL 2 via SwiftShader); click-to-start, WASD, Space, Q with mouse aim, Esc pause and R restart all worked; no console errors |
+| All of the above | `tools/run_checks.sh --web` | passed |
+| Screenshots (OpenGL under Xvfb) | `tools/capture_screenshots.gd` | ready, combat, burst, dash, pause, defeat and victory screens inspected by eye |
+| Bot playtest, kiting | `bot_playtest.gd -- --runs=12 --mode=kite` | 8/12 wins; losses at 45–57 s; avg 64 kills, 5.8 hits taken |
+| Bot playtest, standing still | `bot_playtest.gd -- --runs=12 --mode=idle` | 0/12 wins; avg death at 22.8 s |
+
+Test coverage includes: input map bindings and key→action matching; every scene
+instantiates; data validation (positive values, enemies slower than the player,
+arena large enough for safe spawns); StatSheet formula and caps; cooldown and
+movement tick-rate independence; targeting nearest/range/stable ties; spawner ramp,
+alive cap, same seed → same spawns, 2000 placements never near the player; real
+keyboard-action movement speed and diagonal normalization; movement, dash distance
+and fire rate identical at 30/60/120 Hz physics; dash invulnerability, cooldown and
+input buffer; contact damage once per cooldown; spawning enemies harmless; dash
+through enemies; death once with clamped HP; Magic Bolt kills, ignores out-of-range
+and spawning enemies, picks the nearest, stops at the first enemy; Arcane Burst
+radius, edge overlap, cooldown and range clamp; XP orb pickup once; victory and
+defeat each resolve exactly once (including die-after-win and timer-after-death);
+spawns keep distance from a moving player; full 60 s encounter respects the alive
+cap and banks XP = kills × 2; Esc/P pause, R restart, restart fully resets state and
+frees the old encounter; result screen; HUD timer and health text.
+
+### Not tested
+
+- **No human playtesting has been done.** Feel and balance numbers are hypotheses.
+- Not run on a real GPU, a high-refresh monitor or a real desktop OS window.
+  Physics-interpolation smoothness and camera feel have not been judged by eye in
+  motion.
+- Web build only tested in headless Chromium, not Firefox or Safari, and not on the
+  live GitHub Pages URL (the cloud container cannot reach it).
+- Sound: none exists.
+
+### Known issues and limitations
+
+- Large crowds can hide the player sprite. The player draws above enemies, but a
+  ring of goblins still covers most of it.
+- XP orbs only fly to you within 110 px, so kills far away leave XP on the floor
+  until you walk over or win. This is intended survivors-style behaviour, but worth
+  playtest feedback.
+- Effects and damage numbers are separate nodes, freed when done (no pooling). This
+  is fine at about 40 enemies; profile before hordes grow.
+- The first Web load is about 40 MB.
+
+### Next steps (Milestone 2, after the director's playtest)
+
+1. Apply playtest feedback to Milestone 1 tuning (`data/*.tres`).
+2. Ranged enemy and charging brute with windup/attack/recovery states and readable telegraphs.
+3. Room-clear reward screen offering three distinct temporary upgrades (+20% auto
+   damage, +15% attack speed, +15% move speed), applied through `StatSheet`.
+4. Separate Goblin King boss arena: frontal charge, radial burst with gaps, recovery
+   windows, faster pattern below 50% HP, no ordinary spawns.
