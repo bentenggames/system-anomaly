@@ -1,0 +1,12 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/projectile.gd" id="1_projectile"]
+
+[node name="MagicBolt" type="Area2D"]
+z_index = 6
+collision_layer = 8
+collision_mask = 5
+monitorable = false
+script = ExtResource("1_projectile")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]

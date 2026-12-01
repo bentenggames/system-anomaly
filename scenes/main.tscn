@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/game/main.gd" id="1_main"]
+[ext_resource type="PackedScene" path="res://scenes/encounter/encounter.tscn" id="2_encounter"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="3_hud"]
+[ext_resource type="Script" path="res://scripts/ui/menu_overlay.gd" id="4_overlay"]
+
+[node name="Main" type="Node"]
+script = ExtResource("1_main")
+encounter_scene = ExtResource("2_encounter")
+
+[node name="EncounterHost" type="Node2D" parent="."]
+
+[node name="Hud" type="CanvasLayer" parent="."]
+script = ExtResource("3_hud")
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 10
+script = ExtResource("4_overlay")

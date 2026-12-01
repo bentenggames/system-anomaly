@@ -1,0 +1,4 @@
+# Normalize line endings; Godot text formats use LF.
+* text=auto eol=lf
+*.png binary
+*.wasm binary
