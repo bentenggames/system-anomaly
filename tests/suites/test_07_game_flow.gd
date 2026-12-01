@@ -94,7 +94,8 @@ func test_hud_reflects_state() -> void:
 	var main := make_main()
 	main.begin()
 	await simulate(1.5)
-	check_eq(main.hud.get_timer_text(), "0:59", "remaining time shown rounded up")
+	var expected := Hud.format_time(ceilf(main.encounter.data.duration - 1.5))
+	check_eq(main.hud.get_timer_text(), expected, "remaining time shown rounded up")
 	main.encounter.player.debug_invulnerable = false
 	main.encounter.player.take_damage(10.0)
 	await physics_frames(1)

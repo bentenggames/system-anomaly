@@ -19,6 +19,10 @@ var _kills_label: Label
 var _xp_label: Label
 var _dash_slot: CooldownSlot
 var _burst_slot: CooldownSlot
+var _room_label: Label
+var _boss_bar: MeterBar
+var _upgrades_label: Label
+var _run: RunState
 
 
 func _ready() -> void:
@@ -26,8 +30,23 @@ func _ready() -> void:
 	_build()
 
 
-func bind(encounter: Encounter) -> void:
+func bind(encounter: Encounter, run: RunState = null) -> void:
 	_encounter = encounter
+	_run = run
+	var boss_room := encounter.is_boss_room()
+	_boss_bar.visible = boss_room
+	_time_bar.visible = not boss_room
+	# Boss rooms keep the top of the screen clear: no big countdown, just the boss bar.
+	_timer_label.visible = not boss_room
+	if run != null:
+		_room_label.text = ("BOSS  ·  %s" if boss_room else "ROOM %d/%d  ·  %%s" % [run.room_index + 1, run.room_count()]) % encounter.data.display_name.to_upper()
+		var lines: PackedStringArray = []
+		for entry in run.owned():
+			lines.append("%s ×%d" % [entry["upgrade"].display_name, entry["stacks"]] if entry["stacks"] > 1 else entry["upgrade"].display_name)
+		_upgrades_label.text = "\n".join(lines)
+	else:
+		_room_label.text = encounter.data.display_name.to_upper()
+		_upgrades_label.text = ""
 	encounter.kills_changed.connect(_on_kills_changed)
 	encounter.xp_changed.connect(_on_xp_changed)
 	encounter.player.health_changed.connect(_on_health_changed)
@@ -42,17 +61,40 @@ func _process(_delta: float) -> void:
 	if not is_instance_valid(_encounter) or _encounter.player == null:
 		return
 	var duration := _encounter.data.duration
-	var remaining := _encounter.get_remaining_time()
-	_timer_label.text = format_time(ceilf(remaining))
-	var timer_color := WARNING_COLOR if remaining <= 10.0 else Color.WHITE
-	if _timer_label.label_settings.font_color != timer_color:
-		_timer_label.label_settings.font_color = timer_color
-	_time_bar.ratio = _encounter.elapsed / duration if duration > 0.0 else 1.0
-	_elapsed_label.text = "ELAPSED %s / %s" % [format_time(floorf(_encounter.elapsed)), format_time(duration)]
+	if _encounter.is_boss_room():
+		# Boss rooms have no time limit: show elapsed time and the boss's health.
+		_elapsed_label.text = "ELAPSED %s" % format_time(floorf(_encounter.elapsed))
+		var boss := _encounter.boss
+		if is_instance_valid(boss):
+			_boss_bar.ratio = boss.health.ratio()
+			var king := boss.controller as GoblinKingController
+			var stage := king.stage if king != null else 1
+			_boss_bar.text = "%s   ·   PHASE %d%s" % [boss.data.display_name.to_upper(), stage, "   ·   VULNERABLE" if boss.is_vulnerable() else ""]
+		else:
+			_boss_bar.ratio = 0.0
+	else:
+		var remaining := _encounter.get_remaining_time()
+		_timer_label.text = format_time(ceilf(remaining))
+		_set_timer_color(WARNING_COLOR if remaining <= 10.0 else Color.WHITE)
+		_time_bar.ratio = _encounter.elapsed / duration if duration > 0.0 else 1.0
+		_elapsed_label.text = "ELAPSED %s / %s" % [format_time(floorf(_encounter.elapsed)), format_time(duration)]
 	var player := _encounter.player
 	_dash_slot.set_state(player.dash_cooldown.remaining, player.dash_cooldown.ratio_remaining())
 	var burst := player.active_ability.cooldown
 	_burst_slot.set_state(burst.remaining, burst.ratio_remaining())
+
+
+func _set_timer_color(color: Color) -> void:
+	if _timer_label.label_settings.font_color != color:
+		_timer_label.label_settings.font_color = color
+
+
+func get_room_text() -> String:
+	return _room_label.text
+
+
+func is_boss_bar_visible() -> bool:
+	return _boss_bar.visible
 
 
 ## Formats whole seconds as M:SS.
@@ -95,6 +137,12 @@ func _build() -> void:
 
 	var timer_box := VBoxContainer.new()
 	timer_box.add_theme_constant_override("separation", 2)
+	_boss_bar = MeterBar.new()
+	_boss_bar.custom_minimum_size = Vector2(520, 24)
+	_boss_bar.fill_color = Color("b3261e")
+	_boss_bar.marker = 0.5  # phase 2 threshold
+	_boss_bar.visible = false
+	timer_box.add_child(_boss_bar)
 	_timer_label = _make_label("1:00", 36)
 	_timer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	timer_box.add_child(_timer_label)
@@ -106,6 +154,9 @@ func _build() -> void:
 	_elapsed_label = _make_label("", 12, MUTED)
 	_elapsed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	timer_box.add_child(_elapsed_label)
+	_room_label = _make_label("", 13, Color("c9b8ff"))
+	_room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	timer_box.add_child(_room_label)
 	_place(timer_box, Vector2(0.5, 0), Vector2(0, 8), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_END)
 
 	var score_box := VBoxContainer.new()
@@ -129,10 +180,16 @@ func _build() -> void:
 	_burst_slot.key_hint = "Q · AIM MOUSE"
 	_burst_slot.accent = Color("ff9a3c")
 	slots.add_child(_burst_slot)
-	_place(slots, Vector2(0.5, 1), Vector2(0, -MARGIN), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
+	# Bottom-left corner keeps the bottom centre of the arena (and telegraphs) visible.
+	_place(slots, Vector2(0, 1), Vector2(MARGIN, -MARGIN), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
 
-	var hint := _make_label("WASD/ARROWS move   SPACE dash   Q burst at mouse   ESC/P pause", 12, MUTED)
-	_place(hint, Vector2(0, 1), Vector2(MARGIN, -MARGIN), Control.GROW_DIRECTION_END, Control.GROW_DIRECTION_BEGIN)
+	_upgrades_label = _make_label("", 13, Color("c9b8ff"))
+	_upgrades_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_upgrades_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_place(_upgrades_label, Vector2(1, 1), Vector2(-MARGIN, -MARGIN), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_BEGIN)
+
+	var hint := _make_label("WASD/ARROWS move   SPACE dash   Q burst at mouse   ESC/P pause", 12, Color(MUTED, 0.7))
+	_place(hint, Vector2(0.5, 1), Vector2(0, -6), Control.GROW_DIRECTION_BOTH, Control.GROW_DIRECTION_BEGIN)
 
 
 ## Anchors `control` to a point of the screen and lets it grow from there.

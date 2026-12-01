@@ -25,6 +25,11 @@ extends Resource
 @export var dash_cooldown: float = 3.0
 ## A dash pressed up to this many seconds before it is ready still fires.
 @export var dash_input_buffer: float = 0.12
+## Upgrades may not cut cooldowns below this fraction of their base value.
+@export var min_cooldown_fraction: float = 0.5
+## Radius of the Shockwave Dash upgrade's blast at the dash start.
+@export var dash_shockwave_radius: float = 80.0
+@export var dash_shockwave_knockback: float = 300.0
 
 @export_group("Pickups")
 ## XP orbs inside this radius fly to the player.

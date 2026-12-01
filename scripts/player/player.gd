@@ -7,6 +7,7 @@ signal health_changed(current: float, maximum: float)
 signal damaged(amount: float)
 signal died
 signal dashed(direction: Vector2)
+signal healed(amount: float)
 
 const BODY_COLOR := PlaceholderArt.PLAYER_BODY
 const HURT_COLOR := PlaceholderArt.PLAYER_HURT
@@ -52,21 +53,52 @@ func _ready() -> void:
 	_texture = PlaceholderArt.player()
 	_hurt_texture = PlaceholderArt.player(true)
 	sprite.texture = _texture
-	dash_cooldown.duration = data.dash_cooldown
 	health.health_changed.connect(_on_health_changed)
 	health.died.connect(_on_health_died)
 	health.setup(stats.get_value(StatSheet.MAX_HEALTH))
 	auto_weapon.setup(self, weapon_data)
 	active_ability.setup(self, ability_data)
+	_refresh_cooldowns()
 
 
+## Base values and caps for every stat (upgrades add modifiers on top).
 func _build_stats() -> void:
+	var min_fraction := data.min_cooldown_fraction
 	stats.set_base(StatSheet.MAX_HEALTH, data.max_health)
 	stats.set_base(StatSheet.MOVE_SPEED, data.move_speed)
 	stats.set_limits(StatSheet.MOVE_SPEED, 0.0, data.max_move_speed)
 	stats.set_base(StatSheet.AUTO_DAMAGE, weapon_data.damage)
 	stats.set_base(StatSheet.ATTACK_SPEED, 1.0)
-	stats.set_limits(StatSheet.ATTACK_SPEED, 0.1, 5.0)
+	stats.set_limits(StatSheet.ATTACK_SPEED, 0.1, 3.0)
+	stats.set_base(StatSheet.PROJECTILE_COUNT, 1.0)
+	stats.set_limits(StatSheet.PROJECTILE_COUNT, 1.0, weapon_data.max_projectiles)
+	stats.set_base(StatSheet.PIERCE, weapon_data.pierce)
+	stats.set_limits(StatSheet.PIERCE, 0.0, 10.0)
+	stats.set_base(StatSheet.KNOCKBACK, weapon_data.knockback)
+	stats.set_base(StatSheet.CHAIN_COUNT, 0.0)
+	stats.set_limits(StatSheet.CHAIN_COUNT, 0.0, 6.0)
+	stats.set_base(StatSheet.DASH_COOLDOWN, data.dash_cooldown)
+	stats.set_limits(StatSheet.DASH_COOLDOWN, data.dash_cooldown * min_fraction, INF)
+	stats.set_base(StatSheet.ACTIVE_COOLDOWN, ability_data.cooldown)
+	stats.set_limits(StatSheet.ACTIVE_COOLDOWN, ability_data.cooldown * min_fraction, INF)
+	for stat in [StatSheet.BURN_DPS, StatSheet.POISON_DPS, StatSheet.KILL_EXPLOSION_DAMAGE, StatSheet.HEAL_ON_KILL, StatSheet.DASH_SHOCKWAVE_DAMAGE]:
+		stats.set_base(stat, 0.0)
+
+
+## Applies expedition upgrades and carried-over health for a new room.
+func apply_run_state(run: RunState) -> void:
+	stats.clear_modifiers()
+	UpgradeSystem.apply(stats, run.expedition.upgrade_pool, run.stacks)
+	var maximum := stats.get_value(StatSheet.MAX_HEALTH)
+	var start := maximum if run.health < 0.0 else run.health
+	health.configure(maximum, minf(start + run.pending_heal, maximum))
+	run.pending_heal = 0.0
+	_refresh_cooldowns()
+
+
+func _refresh_cooldowns() -> void:
+	dash_cooldown.duration = stats.get_value(StatSheet.DASH_COOLDOWN)
+	active_ability.cooldown.duration = stats.get_value(StatSheet.ACTIVE_COOLDOWN)
 
 
 ## Connects the player to the encounter's node layers for projectiles and effects.
@@ -149,7 +181,24 @@ func _try_start_dash(move_input: Vector2) -> void:
 	dash_cooldown.start()
 	Fx.ring(effects_parent, global_position, BODY_COLOR, 6.0, 22.0, 0.25, 2.0)
 	_spawn_dash_ghosts()
+	var shockwave := stats.get_value(StatSheet.DASH_SHOCKWAVE_DAMAGE)
+	if shockwave > 0.0:
+		_dash_shockwave(shockwave)
 	dashed.emit(_dash_direction)
+
+
+## Shockwave Dash upgrade: damages and pushes enemies around the dash start.
+func _dash_shockwave(damage: float) -> void:
+	var radius := data.dash_shockwave_radius
+	Fx.ring(effects_parent, global_position, BODY_COLOR, radius * 0.3, radius, 0.3, 4.0, true)
+	for node in get_tree().get_nodes_in_group(&"enemies"):
+		var enemy := node as Enemy
+		if enemy == null or not enemy.is_damageable():
+			continue
+		var offset := enemy.global_position - global_position
+		if offset.length() <= radius + enemy.get_body_radius():
+			var push := offset.normalized() if offset != Vector2.ZERO else _dash_direction
+			enemy.take_hit(damage, push * data.dash_shockwave_knockback, &"shockwave")
 
 
 func _spawn_dash_ghosts() -> void:
@@ -180,6 +229,15 @@ func take_damage(amount: float) -> float:
 	camera.shake(0.45)
 	Fx.ring(effects_parent, global_position, HURT_COLOR, 8.0, 30.0, 0.25, 3.0)
 	damaged.emit(applied)
+	return applied
+
+
+## Restores health (clamped). Returns the amount actually healed.
+func heal(amount: float) -> float:
+	var applied := health.heal(amount)
+	if applied > 0.0:
+		Fx.text(effects_parent, global_position + Vector2(0, -26), "+%d" % ceili(applied), Color("7be07b"))
+		healed.emit(applied)
 	return applied
 
 

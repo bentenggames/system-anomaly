@@ -12,6 +12,16 @@ var rise: float = 26.0
 ## World position the text rises from.
 var origin: Vector2 = Vector2.ZERO
 var _t: float = 0.0
+## Live instances, used by Fx to cap effect counts.
+static var alive: int = 0
+
+
+func _enter_tree() -> void:
+	alive += 1
+
+
+func _exit_tree() -> void:
+	alive -= 1
 
 
 func _ready() -> void:

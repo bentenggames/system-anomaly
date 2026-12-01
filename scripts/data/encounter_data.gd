@@ -1,12 +1,19 @@
 class_name EncounterData
 extends Resource
-## Definition of a timed survival encounter: arena size, length and spawn ramp.
+## Definition of one encounter. Regular rooms are survived until `duration` runs out;
+## boss rooms (boss set) are won by killing the boss and have no time limit.
 ## Spawn values interpolate linearly from *_start (t = 0) to *_end (t = duration).
 
 @export var display_name: String = "Trial Arena"
 @export var duration: float = 60.0
 @export var arena_size: Vector2 = Vector2(1600, 1000)
-@export var enemy_types: Array[EnemyData] = []
+## Weighted enemy table for timed spawns. Empty disables timed spawning.
+@export var spawn_table: Array[SpawnEntry] = []
+## If set, this is a boss room: the boss spawns at the start and killing it wins.
+@export var boss: EnemyData
+## Start positions as fractions of the arena size.
+@export var player_start: Vector2 = Vector2(0.5, 0.5)
+@export var boss_start: Vector2 = Vector2(0.5, 0.25)
 ## Enemies spawned immediately when the encounter starts.
 @export var initial_enemies: int = 3
 

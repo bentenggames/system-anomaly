@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="1_encounter_data"]
+[ext_resource type="Script" path="res://scripts/data/spawn_entry.gd" id="2_spawn_entry"]
+[ext_resource type="Resource" path="res://data/enemies/goblin_king.tres" id="3_goblin_king"]
+
+[resource]
+script = ExtResource("1_encounter_data")
+display_name = "Throne of the Goblin King"
+duration = 0.0
+arena_size = Vector2(1300, 850)
+spawn_table = Array[ExtResource("2_spawn_entry")]([])
+boss = ExtResource("3_goblin_king")
+initial_enemies = 0
+spawn_interval_start = 1.0
+spawn_interval_end = 1.0
+batch_size_start = 1
+batch_size_end = 1
+max_alive_start = 0
+max_alive_end = 0
+min_spawn_distance = 380.0
+spawn_margin = 48.0
+random_seed = 0
+player_start = Vector2(0.5, 0.72)
+boss_start = Vector2(0.5, 0.28)

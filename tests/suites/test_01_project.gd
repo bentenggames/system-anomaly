@@ -9,6 +9,7 @@ func test_input_actions_are_mapped() -> void:
 		&"dash": [KEY_SPACE], &"ability_active": [KEY_Q],
 		&"pause": [KEY_ESCAPE, KEY_P], &"restart": [KEY_R],
 		&"toggle_debug_overlay": [KEY_F3],
+		&"choose_1": [KEY_1], &"choose_2": [KEY_2], &"choose_3": [KEY_3],
 	}
 	for action: StringName in expected:
 		if not check(InputMap.has_action(action), "missing input action %s" % action):
@@ -87,21 +88,53 @@ func test_data_resources_are_valid() -> void:
 	if check(ability != null, "ability data loads"):
 		check(ability.cooldown > 0.0 and ability.radius > 0.0 and ability.damage > 0.0, "ability values positive")
 
-	var encounter := load("res://data/encounters/trial_arena.tres") as EncounterData
-	if check(encounter != null, "encounter data loads"):
-		check(encounter.duration > 0.0, "encounter duration positive")
-		check(not encounter.enemy_types.is_empty(), "encounter has enemy types")
-		check(encounter.spawn_interval_start > 0.0 and encounter.spawn_interval_end > 0.0, "spawn intervals positive")
-		check(encounter.max_alive_end >= encounter.max_alive_start, "max alive ramps up")
+	var expedition := load("res://data/expeditions/goblin_caverns.tres") as ExpeditionData
+	if not check(expedition != null, "expedition loads"):
+		return
+	check(expedition.encounters.size() >= 3, "a short sequence of rooms")
+	check(expedition.encounters[-1].boss != null, "the last room is the boss room")
+	check(expedition.offer_count == 3, "three upgrade choices")
+	check(expedition.rarity_weights.size() == 3, "one weight per rarity")
+	for encounter in expedition.encounters:
+		var label := encounter.display_name
+		if encounter.boss == null:
+			check(encounter.duration > 0.0, "%s duration positive" % label)
+			check(not encounter.spawn_table.is_empty(), "%s has a spawn table" % label)
+			check(encounter.spawn_interval_start > 0.0 and encounter.spawn_interval_end > 0.0, "%s spawn intervals positive" % label)
+			check(encounter.max_alive_end >= encounter.max_alive_start, "%s max alive ramps up" % label)
+		else:
+			check(encounter.spawn_table.is_empty(), "%s: no ordinary spawns in the boss room" % label)
+			check(encounter.boss.is_boss and encounter.boss.behavior is KingBehaviorData, "%s boss is the Goblin King" % label)
 		# Spawner fallback (farthest corner) is only safe if this holds.
 		var area := Rect2(Vector2.ZERO, encounter.arena_size).grow(-encounter.spawn_margin)
-		check(area.size.length() * 0.5 > encounter.min_spawn_distance, "arena too small for min_spawn_distance")
-		for enemy_data in encounter.enemy_types:
-			check(enemy_data.max_health > 0.0 and enemy_data.move_speed > 0.0, "%s stats positive" % enemy_data.id)
-			check(enemy_data.move_speed * (1.0 + enemy_data.move_speed_variance) < player.move_speed, "%s must be slower than the player" % enemy_data.id)
-			var enemy := enemy_data.scene.instantiate()
-			check(enemy is Enemy, "%s scene must be an Enemy" % enemy_data.id)
-			enemy.free()
+		check(area.size.length() * 0.5 > encounter.min_spawn_distance, "%s too small for min_spawn_distance" % label)
+		for entry in encounter.spawn_table:
+			check(entry.enemy != null and entry.weight > 0.0, "%s spawn entries valid" % label)
+
+	for path in _find_files("res://data/enemies", ".tres"):
+		var enemy_data := load(path) as EnemyData
+		if not check(enemy_data != null, "%s loads as EnemyData" % path):
+			continue
+		check(enemy_data.max_health > 0.0 and enemy_data.move_speed > 0.0, "%s stats positive" % enemy_data.id)
+		check(enemy_data.move_speed * (1.0 + enemy_data.move_speed_variance) < player.move_speed, "%s must be slower than the player" % enemy_data.id)
+		var enemy: Node = enemy_data.scene.instantiate()
+		check(enemy is Enemy, "%s scene must be an Enemy" % enemy_data.id)
+		enemy.free()
+
+	var ids := {}
+	for upgrade in expedition.upgrade_pool:
+		check(not ids.has(upgrade.id), "duplicate upgrade id %s" % upgrade.id)
+		ids[upgrade.id] = true
+		check(upgrade.display_name != "" and upgrade.description != "", "%s has text" % upgrade.id)
+		check(upgrade.max_stacks >= 1, "%s max_stacks >= 1" % upgrade.id)
+		check(not upgrade.modifiers.is_empty(), "%s changes something" % upgrade.id)
+		for modifier in upgrade.modifiers:
+			check(modifier.stat in StatSheet.ALL_STATS, "%s uses unknown stat %s" % [upgrade.id, modifier.stat])
+	check(expedition.upgrade_pool.size() >= 12 and expedition.upgrade_pool.size() <= 15, "12-15 upgrades (%d)" % expedition.upgrade_pool.size())
+	var rarities := {}
+	for upgrade in expedition.upgrade_pool:
+		rarities[upgrade.rarity] = true
+	check(rarities.size() == 3, "upgrades span all three rarities")
 
 
 func _find_files(dir_path: String, extension: String) -> PackedStringArray:

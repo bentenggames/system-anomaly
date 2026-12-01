@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_enemy_data"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="2_enemy"]
+[ext_resource type="Script" path="res://scripts/data/behaviors/archer_behavior_data.gd" id="3_archer_behavior_data"]
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("3_archer_behavior_data")
+
+[resource]
+script = ExtResource("1_enemy_data")
+id = &"archer"
+display_name = "Goblin Archer"
+max_health = 18.0
+move_speed = 85.0
+move_speed_variance = 0.1
+contact_damage = 6.0
+body_radius = 12.0
+xp_value = 3
+spawn_telegraph_time = 0.7
+knockback_resistance = 0.0
+body_color = Color(0.709804, 0.760784, 0.352941, 1)
+outline_color = Color(0.180392, 0.2, 0.0627451, 1)
+sprite_kind = &"archer"
+scene = ExtResource("2_enemy")
+behavior = SubResource("Resource_1")

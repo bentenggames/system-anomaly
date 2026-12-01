@@ -1,7 +1,9 @@
 class_name AreaBlastAbility
 extends Node2D
 ## Manually triggered area blast aimed at the mouse (Arcane Burst in the prototype).
-## Damage is applied instantly on cast so the ability feels responsive.
+## Damage is applied instantly on cast so the ability feels responsive. It also
+## destroys enemy projectiles in the blast. Cooldown comes from the player's
+## ACTIVE_COOLDOWN stat (set by Player._refresh_cooldowns).
 
 signal activated(center: Vector2, hits: int)
 
@@ -54,8 +56,13 @@ func try_activate(world_point: Vector2) -> bool:
 		if offset.length() > data.radius + enemy.get_body_radius():
 			continue
 		var push := offset.normalized() if offset != Vector2.ZERO else Vector2.RIGHT
-		enemy.take_hit(data.damage, push * data.knockback)
+		enemy.take_hit(data.damage, push * data.knockback, &"burst")
 		hits += 1
+	# The blast also destroys enemy projectiles inside it.
+	for node in get_tree().get_nodes_in_group(&"enemy_projectiles"):
+		var projectile := node as EnemyProjectile
+		if projectile != null and projectile.global_position.distance_to(center) <= data.radius:
+			projectile.destroy(effects_parent)
 	cooldown.start()
 	Fx.ring(effects_parent, center, data.color, data.radius * 0.3, data.radius, 0.35, 4.0, true)
 	Fx.ring(effects_parent, center, Color.WHITE, 4.0, data.radius * 0.6, 0.2, 2.0)
