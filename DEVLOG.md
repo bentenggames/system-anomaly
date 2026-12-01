@@ -3,6 +3,64 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-01 — Milestone 2: enemy variety, upgrades, expedition, Goblin King (in progress, playable)
+
+Branch `claude/milestone-2` (not merged). Dev build:
+https://bentenggames.github.io/system-anomaly/branches/claude-milestone-2/
+
+**Completed**
+- **Enemy archetypes**, each a controller with explicit windup/attack/recovery states built from data (`EnemyBehaviorData`):
+  - Goblin: chases you; answer with kiting and Arcane Burst.
+  - Goblin Archer: keeps 220–360 px away, shows an aim line that locks 0.35 s before release, and fires a slow arrow. Sidestep or dash, then close in.
+  - Goblin Brute: telegraphs a charge lane that locks before the charge, deals 26 damage, then is dazed for 1.5 s (2.4 s after hitting a wall). While dazed it is harmless and takes +50% damage. Sidestep, then punish.
+  - Enemies only start attacks when 60 px or more inside the screen, so no attacks come from offscreen.
+- **Upgrades:** 15 data files (`data/upgrades/`), 5 common, 6 uncommon and 4 rare, with stack caps of 2–5. Each upgrade is a set of stat modifiers, and combat code turns those stats into mechanics: split bolt, pierce, chain lightning, burn (refreshes), poison (stacks up to 5), kill explosions (no chain reactions), heal on kill, shockwave dash, dash and burst cooldown cuts (floored at 50%), knockback, move speed, damage, attack speed, and Vitality.
+- **Reward offers:** three distinct choices weighted by rarity (60/30/12). Offers are deterministic per run and room and are never rerolled.
+- **Expedition:** four rooms (Goblin Warren 45 s, Archer Nest 50 s, Brute Den 55 s, War Camp 60 s), then the boss room. Health carries over between rooms, with 20% restored after each clear. Upgrades are temporary and reset on a new run. There is a reward screen (click or press 1/2/3), room and upgrade HUD, and a result screen.
+- **Goblin King:** 1,100 HP, separate 1300×850 arena, no ordinary spawns.
+  - Royal Charge: lane locks before he charges.
+  - Radial Volley: 20 orbs with a 4-orb safe gap that is marked green.
+  - Ground Slam: 3 zones (5 in phase 2), always leaving an escape lane.
+  - Summon: goblins (archers too in phase 2), capped at 8 adds.
+  - Every attack ends in a vulnerable recovery: +50% damage, and he is harmless to touch.
+  - Phase 2 at 50% health after a one-time roar: 0.8× tempo, double charge, double volley.
+  - There are no invulnerable phases, and he only attacks from 110 px or more inside the screen.
+- Arcane Burst destroys enemy projectiles. Effect nodes are capped per kind. HUD layout changed: cooldown slots moved to the bottom-left, and boss rooms show the boss bar instead of the big timer.
+- Milestone 1 merged into `main` (pull request #1), with the four decisions approved. `main` publishes to the site root and branches publish to `branches/<name>/`. Verified by running the browser smoke test on the exact files Pages serves (stamp `16a10f8 · main`).
+
+**Design decisions:** heal 20% after each room instead of rest nodes (the map comes later). Rooms last 45–60 s instead of 60–90 s to keep the 5-room run to about 5 minutes. Status effects are tinted with `modulate`, so the optimized sprite rendering is preserved.
+
+**Tests:** 94 headless tests pass (43 new): archer distance, telegraph-before-shot, sidestep and dash dodges, no offscreen attacks, brute charge, daze and wall stun, offer rules and caps, every upgrade mechanic, room → reward → next-room transitions, carried health, restart clearing upgrades, boss telegraphs, the volley gap, slam escape (200 patterns), charge sidestep, vulnerability window, single phase-2 roar, summon cap, and a single victory.
+
+**Bot playtest** (`tools/bot_playtest.gd`; reads telegraphs perfectly, so it is easier than a human):
+
+| Scenario | Result |
+|---|---|
+| Full expedition, random picks | 7/8 wins; one death in room 1; run about 4.5–5 min; boss fight 55–91 s (average 68 s) |
+| Boss only, starter build | 8/8 wins; average 92 s |
+| Standing still | 0/4; dies in room 1 |
+
+**Performance** (`tools/perf_probe.gd`, native software GL, 45 s, late averages):
+
+| Scenario | Enemies | Frame cost | Draw calls | CPU only (headless) |
+|---|---|---|---|---|
+| War Camp | 35 | 9.9 ms | 60 | — |
+| Boss | — | 8.4 ms | 47 | — |
+| Stress: 150 cap, effect-heavy build | 131 | 13.9 ms | 154 | 2.3 ms |
+
+No growth in cost beyond enemy count.
+
+**Not done or not verified**
+- No human playtest of Milestone 2 yet. Balance is a hypothesis.
+- The browser soak (`tools/web_perf.cjs`) was not rerun on the Milestone 2 build.
+- Screenshots were checked by eye before the final HUD and attack-margin fix, but not re-captured after it.
+- No sound.
+
+**Known issues and next steps**
+- Archer silhouettes are small; tell them apart by the bow and hood.
+- Possible tuning after your playtest: boss HP, room lengths, upgrade numbers.
+- Next: playtest feedback, then Milestone 3 (town, seeded branching map, rest and extraction).
+
 ## 2026-12-01 — Milestone 1 approved and merged
 
 - The director approved all four Milestone 1 deviations (start screen, victory

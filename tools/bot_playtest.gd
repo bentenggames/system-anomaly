@@ -1,20 +1,24 @@
 extends SceneTree
-## Plays full encounters with a simple heuristic bot to get a rough difficulty signal.
-## The bot uses the real input actions (move/dash) and the real ability call.
+## Plays full expeditions (all rooms, upgrade picks, Goblin King) with a heuristic bot
+## through the real game flow and input actions, to get a rough difficulty signal.
 ##
-##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=10 --mode=kite
-##   modes: kite (moves away from threats, dashes, bursts clusters), idle (stands still)
+##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=10
+##   options: --mode=kite|idle  --seed=N  --room=N (start at room N, e.g. 5 = boss only)
 ##
-## This is an automated proxy, NOT a human playtest. A bot that wins easily says the
-## encounter is survivable; it says nothing about whether it is fun.
+## The bot reads enemy danger zones (telegraphs) and projectile paths and steps out of
+## them, dashes when a hit is imminent, bursts clusters or the vulnerable boss, and
+## picks random upgrades. It is an automated proxy, NOT a human playtest: a bot that
+## wins says the content is survivable and fair to react to; it says nothing about fun.
 
-const ENCOUNTER_SCENE := "res://scenes/encounter/encounter.tscn"
 const THREAT_RADIUS := 230.0
 const WALL_MARGIN := 170.0
+const MAX_RUN_SECONDS := 900.0
 
 var _runs := 10
 var _mode := "kite"
 var _seed := 1000
+var _start_room := 1
+var _rng := RandomNumberGenerator.new()
 
 
 func _initialize() -> void:
@@ -25,69 +29,120 @@ func _initialize() -> void:
 			_mode = arg.trim_prefix("--mode=")
 		elif arg.begins_with("--seed="):
 			_seed = int(arg.trim_prefix("--seed="))
+		elif arg.begins_with("--room="):
+			_start_room = int(arg.trim_prefix("--room="))
 	_run_all.call_deferred()
 
 
 func _run_all() -> void:
 	var wins := 0
-	var totals := {"time": 0.0, "kills": 0, "xp": 0, "min_hp": 0.0, "hits": 0}
-	print("mode=%s runs=%d" % [_mode, _runs])
-	print("seed   result   time  kills   xp  min_hp  hits  dashes  bursts")
+	var boss_reached := 0
+	var boss_times: Array[float] = []
+	var deaths_by_room := {}
+	print("mode=%s runs=%d start_room=%d" % [_mode, _runs, _start_room])
 	for i in _runs:
 		var r := await _play(_seed + i)
-		wins += 1 if r["won"] else 0
-		for key: String in totals:
-			totals[key] += r[key]
-		print("%-6d %-8s %5.1f  %5d %4d  %6.0f  %4d  %6d  %6d" % [_seed + i, "WIN" if r["won"] else "LOSS", r["time"], r["kills"], r["xp"], r["min_hp"], r["hits"], r["dashes"], r["bursts"]])
-	var n := float(_runs)
-	print("SUMMARY mode=%s win_rate=%d/%d avg_time=%.1f avg_kills=%.1f avg_xp=%.1f avg_min_hp=%.1f avg_hits=%.1f" % [
-		_mode, wins, _runs, totals["time"] / n, totals["kills"] / n, totals["xp"] / n, totals["min_hp"] / n, totals["hits"] / n])
+		if r["won"]:
+			wins += 1
+		else:
+			deaths_by_room[r["room"]] = deaths_by_room.get(r["room"], 0) + 1
+		if r["boss_time"] >= 0.0:
+			boss_reached += 1
+			if r["won"]:
+				boss_times.append(r["boss_time"])
+		print("seed %d  %s  room %d/%d  run %.0fs  boss %s  hp_at_boss %s  min_hp %.0f  kills %d  upgrades: %s" % [
+			_seed + i, "WIN " if r["won"] else "LOSS", r["room"], r["rooms"], r["time"],
+			"%.0fs" % r["boss_time"] if r["boss_time"] >= 0.0 else "-",
+			"%.0f" % r["hp_at_boss"] if r["hp_at_boss"] >= 0.0 else "-", r["min_hp"], r["kills"], r["upgrades"]])
+	var avg_boss := 0.0
+	for t in boss_times:
+		avg_boss += t / boss_times.size()
+	print("SUMMARY mode=%s win_rate=%d/%d boss_reached=%d avg_boss_fight=%.0fs deaths_by_room=%s" % [
+		_mode, wins, _runs, boss_reached, avg_boss, deaths_by_room])
 	quit(0)
 
 
 func _play(run_seed: int) -> Dictionary:
-	var encounter := (load(ENCOUNTER_SCENE) as PackedScene).instantiate() as Encounter
-	encounter.data = encounter.data.duplicate()
-	encounter.data.random_seed = run_seed
-	root.add_child(encounter)
-	var player := encounter.player
-	var stats := {"min_hp": player.health.current, "hits": 0, "dashes": 0, "bursts": 0}
-	player.damaged.connect(func(_a: float) -> void: stats["hits"] += 1)
-	player.dashed.connect(func(_d: Vector2) -> void: stats["dashes"] += 1)
-	player.active_ability.activated.connect(func(_c: Vector2, _h: int) -> void: stats["bursts"] += 1)
-	while encounter.is_running():
-		await physics_frame
-		stats["min_hp"] = minf(stats["min_hp"], player.health.current)
-		if _mode == "kite" and encounter.is_running():
-			_steer(encounter, player)
-	_release()
-	var result := {
-		"won": encounter.result == Encounter.Result.VICTORY, "time": encounter.elapsed,
-		"kills": encounter.kills, "xp": encounter.xp, "min_hp": stats["min_hp"],
-		"hits": stats["hits"], "dashes": stats["dashes"], "bursts": stats["bursts"],
-	}
-	encounter.queue_free()
+	_rng.seed = run_seed
+	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate() as GameFlow
+	root.add_child(main)
 	await process_frame
+	main.start_run(run_seed)
+	if _start_room > 1:
+		main.jump_to_room(_start_room - 1)
+	main.begin()
+	var stats := {"min_hp": 100.0, "boss_time": -1.0, "hp_at_boss": -1.0}
+	var elapsed := 0.0
+	while main.screen != GameFlow.Screen.RESULT and elapsed < MAX_RUN_SECONDS:
+		await physics_frame
+		elapsed += 1.0 / Engine.physics_ticks_per_second
+		match main.screen:
+			GameFlow.Screen.REWARD:
+				_release()
+				main.choose_upgrade(_rng.randi_range(0, main.run.get_offer().size() - 1))
+			GameFlow.Screen.PLAYING:
+				var encounter := main.encounter
+				if encounter.is_boss_room() and stats["hp_at_boss"] < 0.0:
+					stats["hp_at_boss"] = encounter.player.health.current
+				stats["min_hp"] = minf(stats["min_hp"], encounter.player.health.current)
+				if _mode == "kite" and encounter.is_running():
+					_steer(encounter, encounter.player)
+	_release()
+	var won := main.run_result == Encounter.Result.VICTORY
+	if main.encounter.is_boss_room():
+		stats["boss_time"] = main.encounter.elapsed
+	var upgrades: PackedStringArray = []
+	for entry in main.run.owned():
+		upgrades.append("%s%s" % [entry["upgrade"].id, "x%d" % entry["stacks"] if entry["stacks"] > 1 else ""])
+	var result := {
+		"won": won, "room": main.run.room_index + 1, "rooms": main.run.room_count(), "time": main.run.time,
+		"kills": main.run.kills, "min_hp": stats["min_hp"], "boss_time": stats["boss_time"],
+		"hp_at_boss": stats["hp_at_boss"], "upgrades": ",".join(upgrades),
+	}
+	main.queue_free()
+	await process_frame
+	paused = false
 	return result
 
 
 func _steer(encounter: Encounter, player: Player) -> void:
 	var pos := player.global_position
 	var away := Vector2.ZERO
-	var nearest := INF
 	var active: Array[Enemy] = []
+	var nearest := INF
+	var in_danger := false
 	for node in get_nodes_in_group(&"enemies"):
 		var enemy := node as Enemy
 		var offset := pos - enemy.global_position
 		var d := maxf(offset.length(), 1.0)
-		var weight := 1.0 if enemy.state == Enemy.State.ACTIVE else 0.4
 		if enemy.state == Enemy.State.ACTIVE:
 			active.append(enemy)
-			nearest = minf(nearest, d)
-		if d < THREAT_RADIUS:
-			away += offset / d * (1.0 - d / THREAT_RADIUS) * weight
+			nearest = minf(nearest, d - enemy.get_body_radius())
+			for zone in enemy.controller.get_danger_zones():
+				var push := _zone_push(zone, pos)
+				if push != Vector2.ZERO:
+					away += push * 3.0
+					in_danger = true
+		# A dazed or recovering enemy is safe to approach; everything else is a threat.
+		var weight := 0.4 if enemy.state == Enemy.State.SPAWNING else (0.15 if enemy.is_vulnerable() else 1.0)
+		var radius := THREAT_RADIUS + enemy.get_body_radius()
+		if d < radius:
+			away += offset / d * (1.0 - d / radius) * weight
 
-	# Keep away from walls so the bot does not corner itself.
+	# Projectiles on a collision course: step sideways out of their path.
+	for node in get_nodes_in_group(&"enemy_projectiles"):
+		var projectile := node as EnemyProjectile
+		var to_player := pos - projectile.global_position
+		if to_player.length() > 260.0 or projectile.direction.dot(to_player) <= 0.0:
+			continue
+		var closest := Geometry2D.get_closest_point_to_segment(pos, projectile.global_position, projectile.global_position + projectile.direction * 260.0)
+		var miss := pos - closest
+		if miss.length() < projectile.radius + Player.BODY_RADIUS + 10.0:
+			var side := miss.normalized() if miss.length() > 0.5 else projectile.direction.orthogonal()
+			away += side * 2.5
+			if to_player.length() < 70.0:
+				in_danger = true
+
 	var rect := encounter.arena.get_play_rect()
 	away.x += maxf(0.0, WALL_MARGIN - (pos.x - rect.position.x)) / WALL_MARGIN * 1.5
 	away.x -= maxf(0.0, WALL_MARGIN - (rect.end.x - pos.x)) / WALL_MARGIN * 1.5
@@ -102,17 +157,35 @@ func _steer(encounter: Encounter, player: Player) -> void:
 		dir = pos.direction_to(orb) if orb != Vector2.INF else pos.direction_to(rect.get_center()) * 0.4
 	_apply_direction(dir)
 
-	if nearest < 30.0 and player.dash_cooldown.is_ready():
+	if (nearest < 18.0 or in_danger) and player.dash_cooldown.is_ready():
 		player.request_dash()
 	if player.active_ability.cooldown.is_ready():
-		var best := _best_burst_target(active, pos, player.active_ability.data)
-		if best != Vector2.INF:
-			player.active_ability.try_activate(best)
+		var target := _burst_target(encounter, active, pos, player.active_ability.data)
+		if target != Vector2.INF:
+			player.active_ability.try_activate(target)
 
 
-func _best_burst_target(active: Array[Enemy], pos: Vector2, data: ActiveAbilityData) -> Vector2:
+## Push away from a danger zone if the player is inside (or about to be).
+func _zone_push(zone: Dictionary, pos: Vector2) -> Vector2:
+	var margin := Player.BODY_RADIUS + 12.0
+	if not EnemyController.zone_contains(zone, pos, margin):
+		return Vector2.ZERO
+	var from: Vector2
+	if zone["shape"] == "circle":
+		from = zone["center"]
+	else:
+		from = Geometry2D.get_closest_point_to_segment(pos, zone["a"], zone["b"])
+	var out := pos - from
+	if out.length() < 0.5:
+		out = (zone["b"] - zone["a"]).orthogonal() if zone["shape"] == "segment" else Vector2.RIGHT
+	return out.normalized()
+
+
+func _burst_target(encounter: Encounter, active: Array[Enemy], pos: Vector2, data: ActiveAbilityData) -> Vector2:
+	if is_instance_valid(encounter.boss) and encounter.boss.is_vulnerable() and pos.distance_to(encounter.boss.global_position) <= data.cast_range:
+		return encounter.boss.global_position
 	var best := Vector2.INF
-	var best_count := 2  # need at least 3 enemies, or 1 enemy very close
+	var best_count := 2  # at least 3 enemies, or 1 enemy very close
 	for a in active:
 		if pos.distance_to(a.global_position) > data.cast_range:
 			continue
