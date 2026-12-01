@@ -10,13 +10,18 @@ enemy type. Progress is not saved yet (by design). See [`DEVLOG.md`](DEVLOG.md).
 
 ## Play in your browser
 
-**URL:** https://bentenggames.github.io/system-anomaly/
+**Stable build (`main`):** https://bentenggames.github.io/system-anomaly/
+
+**Development builds:** every `claude/**` branch is published at
+`https://bentenggames.github.io/system-anomaly/branches/<branch-name>/`, with `/` in
+the branch name replaced by `-`. For example, `claude/milestone-2` is at
+https://bentenggames.github.io/system-anomaly/branches/claude-milestone-2/
 
 Every push to `main` or a `claude/**` branch runs the *Test and publish web build*
-workflow. It runs the test suite, exports the Web build and pushes it to the
-`gh-pages` branch. The site always shows the most recent successful build; the
-version line at the bottom of the start and pause menus shows the commit and branch
-you are playing.
+workflow. It runs the test suite, exports the Web build and publishes it to the
+`gh-pages` branch (`tools/publish_pages.sh`) without disturbing the other builds.
+The version line at the bottom of the start and pause menus shows the commit and
+branch you are playing.
 
 **One-time setup (repository owner):**
 

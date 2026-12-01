@@ -1,7 +1,8 @@
 name: Test and publish web build
 
 # Runs the headless test suite, exports the Web build, and publishes it to the
-# gh-pages branch so it can be played at https://<owner>.github.io/<repo>/.
+# gh-pages branch: main at https://<owner>.github.io/<repo>/ and every other branch
+# at .../<repo>/branches/<branch-name-with-dashes>/ (see tools/publish_pages.sh).
 # One-time setup: Settings -> Pages -> Build and deployment -> "Deploy from a branch"
 # -> branch gh-pages, folder / (root). See README.md.
 
@@ -59,12 +60,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          cd build/web
-          touch .nojekyll
-          git init -q -b gh-pages
-          git add -A
-          git -c user.name="github-actions[bot]" \
-              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "Web build ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}"
-          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
-          echo "Published. If Pages is enabled for gh-pages, play at https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/" >> "$GITHUB_STEP_SUMMARY"
+          tools/publish_pages.sh build/web
+          site="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          if [[ "$GITHUB_REF_NAME" == "main" ]]; then url="$site/"; else url="$site/branches/${GITHUB_REF_NAME//\//-}/"; fi
+          echo "Published: $url" >> "$GITHUB_STEP_SUMMARY"

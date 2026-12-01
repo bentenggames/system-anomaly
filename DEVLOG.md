@@ -3,6 +3,16 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-01 — Milestone 1 approved and merged
+
+- The director approved all four Milestone 1 deviations (start screen, victory
+  collects remaining XP, walking through enemies, downloading the Godot engine and
+  Web templates).
+- Publishing changed so builds no longer overwrite each other: `main` deploys to the
+  site root, and each other branch deploys to `branches/<branch-name>/`. Tested
+  against a local git remote: root and branch builds coexist and gh-pages stays a
+  single commit.
+
 ## 2026-12-01 — Performance fix: Web build got laggy as enemies piled up
 
 **Report (director):** the browser build "gets really laggy".
@@ -115,7 +125,7 @@ Branch: `claude/dreamy-galileo-vpg1sa` (not merged to `main`).
   layouts. This made reliable layout possible without the editor. It can be moved
   into scenes when someone iterates on layout in the editor.
 
-### Deviations from the design docs (please confirm or overrule)
+### Deviations from the design docs (approved by the director on 2026-12-01)
 
 1. **Start screen:** the game opens on a "click or press any key" prompt over the
    arena instead of dropping straight into combat. Browsers need a click for
