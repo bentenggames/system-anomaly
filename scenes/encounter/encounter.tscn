@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/encounter/encounter.gd" id="1_encounter"]
+[ext_resource type="Resource" path="res://data/encounters/trial_arena.tres" id="2_data"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_player"]
+[ext_resource type="PackedScene" path="res://scenes/pickups/xp_orb.tscn" id="4_orb"]
+[ext_resource type="PackedScene" path="res://scenes/arena/arena.tscn" id="5_arena"]
+
+[node name="Encounter" type="Node2D"]
+script = ExtResource("1_encounter")
+data = ExtResource("2_data")
+player_scene = ExtResource("3_player")
+xp_orb_scene = ExtResource("4_orb")
+
+[node name="Arena" parent="." instance=ExtResource("5_arena")]
+
+[node name="World" type="Node2D" parent="."]
+
+[node name="Pickups" type="Node2D" parent="World"]
+
+[node name="Enemies" type="Node2D" parent="World"]
+
+[node name="Actors" type="Node2D" parent="World"]
+
+[node name="Projectiles" type="Node2D" parent="World"]
+
+[node name="Effects" type="Node2D" parent="World"]

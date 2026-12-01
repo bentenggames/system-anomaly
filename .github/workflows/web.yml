@@ -1,0 +1,66 @@
+name: Test and publish web build
+
+# Runs the headless test suite, exports the Web build, and publishes it to the
+# gh-pages branch: main at https://<owner>.github.io/<repo>/ and every other branch
+# at .../<repo>/branches/<branch-name-with-dashes>/ (see tools/publish_pages.sh).
+# One-time setup: Settings -> Pages -> Build and deployment -> "Deploy from a branch"
+# -> branch gh-pages, folder / (root). See README.md.
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # publish the build to the gh-pages branch
+
+concurrency:
+  group: web-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  test-export-publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot and Web export templates
+        run: |
+          python3 tools/install_godot.py --version "$GODOT_VERSION" --web-templates \
+            --prefix "$RUNNER_TEMP/godot" --bin-link "$HOME/.local/bin/godot"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Stamp build info shown in the game menus
+        run: echo "${GITHUB_SHA::7} · ${GITHUB_REF_NAME} · $(date -u +%Y-%m-%d)" > build_info.txt
+
+      - name: Import, test, boot smoke test, Web export
+        run: tools/run_checks.sh --web --no-browser
+
+      - name: Upload Web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          path: build/web
+          if-no-files-found: error
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: build/logs
+
+      - name: Publish to gh-pages
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tools/publish_pages.sh build/web
+          site="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}"
+          if [[ "$GITHUB_REF_NAME" == "main" ]]; then url="$site/"; else url="$site/branches/${GITHUB_REF_NAME//\//-}/"; fi
+          echo "Published: $url" >> "$GITHUB_STEP_SUMMARY"
