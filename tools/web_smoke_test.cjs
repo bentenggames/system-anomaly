@@ -3,7 +3,8 @@
 //
 // Serves build/web locally, opens it in headless Chromium (software WebGL via
 // SwiftShader), clicks to start, holds movement keys, casts the active ability,
-// pauses, takes screenshots and fails on page errors or engine errors.
+// pauses, takes screenshots and fails on page errors, engine errors, a covered
+// canvas or frames that stop changing.
 //
 //   node tools/web_smoke_test.cjs [build/web] [build/web-screenshots]
 //
@@ -57,9 +58,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   });
   page.on("pageerror", (err) => problems.push(`pageerror: ${err.message}`));
 
+  const frames = {};
   const shot = async (name) => {
-    await page.screenshot({ path: path.join(shotDir, `${name}.png`) });
+    frames[name] = await page.screenshot({ path: path.join(shotDir, `${name}.png`) });
     console.log(`screenshot ${name}`);
+  };
+  // The game canvas must be what the player actually sees (no loading card or
+  // overlay left on top of it).
+  const expectCanvasVisible = async (when) => {
+    const tag = await page.evaluate(() => {
+      const el = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+      return el ? el.tagName : "none";
+    });
+    if (tag !== "CANVAS") problems.push(`${when}: element at screen centre is <${tag}>, not the game canvas`);
   };
 
   try {
@@ -79,12 +90,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(600);
     await page.keyboard.up("KeyD");
     await sleep(3000);
+    await expectCanvasVisible("while playing");
     await shot("02_playing");
 
     await page.mouse.move(800, 420);
     await page.keyboard.press("KeyQ");
     await sleep(120);
     await shot("03_burst");
+    if (frames["02_playing"].equals(frames["03_burst"])) problems.push("frames did not change: the game is not rendering");
 
     await page.keyboard.down("KeyA");
     await sleep(1500);

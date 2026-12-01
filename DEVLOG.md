@@ -38,7 +38,12 @@ Branch: `claude/dreamy-galileo-vpg1sa` (not merged to `main`).
   stats go through one `StatSheet`.
 - **Tooling:** headless test runner, `tools/run_checks.sh`, Godot and Web-template
   installer, bot playtest, Xvfb screenshot capture, Playwright Web smoke test, and a
-  GitHub Actions workflow that tests, exports and publishes to `gh-pages`.
+  GitHub Actions workflow that tests, exports and publishes to `gh-pages`. The first
+  CI run on GitHub passed (51/51 tests) and created the `gh-pages` branch.
+- **Cloud dev environment:** a personal Claude Code environment, `system-anomaly`,
+  whose setup script runs `tools/install_godot.py --web-templates`. New sessions get
+  Godot 4.7.2 and the Web templates in about 10 s. The script was run by hand in this
+  session but has not yet run as a real session setup.
 
 ### Technical decisions
 
@@ -60,6 +65,10 @@ Branch: `claude/dreamy-galileo-vpg1sa` (not merged to `main`).
 - **Player-side contact cooldown:** after any hit the player has 0.6 s of
   invulnerability, so crowds cannot deal damage every physics frame.
 - **Enemy speed variance ±10%** so crowds do not move in lockstep.
+- **Not hosted as a claude.ai Artifact.** I tried it: the 40 MB engine had to be split
+  under the 15 MB per-file cap and reassembled in the page, which worked locally. I
+  dropped it because Artifacts may only publish files that can be reviewed, and the
+  compiled engine binary cannot be. GitHub Pages is the playtest route.
 - **UI is built in code** (`Hud`, `MenuOverlay`) instead of hand-written `.tscn`
   layouts. This made reliable layout possible without the editor. It can be moved
   into scenes when someone iterates on layout in the editor.
@@ -90,7 +99,8 @@ Chromium via Playwright 1.63.
 | Test suite (51 tests) | `godot --headless --path . --fixed-fps 60 -s res://tests/test_runner.gd` | 51 passed, 0 failed |
 | Boot smoke test (30 simulated s) | `godot --headless --path . --fixed-fps 60 --quit-after 1800 -- --autostart` | no errors |
 | Web export | `godot --headless --path . --export-release "Web" build/web/index.html` | ok (pck 95 KB, wasm 39.5 MB) |
-| Browser smoke test | `node tools/web_smoke_test.cjs` | boots in Chromium (WebGL 2 via SwiftShader); click-to-start, WASD, Space, Q with mouse aim, Esc pause and R restart all worked; no console errors |
+| Browser smoke test | `node tools/web_smoke_test.cjs` | boots in Chromium (WebGL 2 via SwiftShader); click-to-start, WASD, Space, Q with mouse aim, Esc pause and R restart all worked; game canvas visible and frames changing; no console errors |
+| CI on GitHub (ubuntu-24.04) | `.github/workflows/web.yml` | passed: 51/51 tests, export, published to `gh-pages` |
 | All of the above | `tools/run_checks.sh --web` | passed |
 | Screenshots (OpenGL under Xvfb) | `tools/capture_screenshots.gd` | ready, combat, burst, dash, pause, defeat and victory screens inspected by eye |
 | Bot playtest, kiting | `bot_playtest.gd -- --runs=12 --mode=kite` | 8/12 wins; losses at 45–57 s; avg 64 kills, 5.8 hits taken |
@@ -119,7 +129,8 @@ frees the old encounter; result screen; HUD timer and health text.
   Physics-interpolation smoothness and camera feel have not been judged by eye in
   motion.
 - Web build only tested in headless Chromium, not Firefox or Safari, and not on the
-  live GitHub Pages URL (the cloud container cannot reach it).
+  live GitHub Pages URL. The cloud container cannot reach `github.io`, and Pages must
+  first be enabled in the repository settings (see README).
 - Sound: none exists.
 
 ### Known issues and limitations

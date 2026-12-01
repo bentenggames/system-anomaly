@@ -129,6 +129,8 @@ static func compute_velocity(current: Vector2, input_dir: Vector2, max_speed: fl
 
 ## Queues a dash. It fires immediately if ready, or within the input buffer window.
 func request_dash() -> void:
+	if not input_enabled:
+		return
 	_dash_buffer_left = maxf(data.dash_input_buffer, 0.0001)
 
 
