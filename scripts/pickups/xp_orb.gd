@@ -9,8 +9,6 @@ const COLLECT_DISTANCE := 14.0
 const MAX_SPEED := 620.0
 const ATTRACT_ACCEL := 2400.0
 const FRICTION := 400.0
-const COLOR := Color("ffd54a")
-const OUTLINE := Color("7a5a00")
 
 var value: int = 1
 var target: Player
@@ -18,6 +16,12 @@ var _velocity: Vector2 = Vector2.ZERO
 var _attracted: bool = false
 var _collected: bool = false
 var _time: float = 0.0
+
+@onready var sprite: Sprite2D = $Sprite
+
+
+func _ready() -> void:
+	sprite.texture = PlaceholderArt.xp_orb()
 
 
 func setup(p_value: int, p_target: Player, scatter_velocity: Vector2 = Vector2.ZERO) -> void:
@@ -28,7 +32,7 @@ func setup(p_value: int, p_target: Player, scatter_velocity: Vector2 = Vector2.Z
 
 func _physics_process(delta: float) -> void:
 	_time += delta
-	queue_redraw()
+	sprite.position.y = sin(_time * 6.0) * 1.5  # bob without redrawing
 	if _collected:
 		return
 	var can_home := is_instance_valid(target) and not target.is_dead()
@@ -55,13 +59,3 @@ func collect() -> void:
 
 func is_collected() -> bool:
 	return _collected
-
-
-func _draw() -> void:
-	var y := sin(_time * 6.0) * 1.5
-	var s := 6.0
-	var diamond := PackedVector2Array([Vector2(0, -s + y), Vector2(s, y), Vector2(0, s + y), Vector2(-s, y)])
-	draw_colored_polygon(diamond, COLOR)
-	diamond.append(diamond[0])
-	draw_polyline(diamond, OUTLINE, 1.5)
-	draw_circle(Vector2(-1.5, -1.5 + y), 1.2, Color.WHITE)

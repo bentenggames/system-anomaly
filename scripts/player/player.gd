@@ -8,11 +8,10 @@ signal damaged(amount: float)
 signal died
 signal dashed(direction: Vector2)
 
-const BODY_COLOR := Color("59d0ff")
-const OUTLINE_COLOR := Color("0b1a26")
-const HAT_COLOR := Color("8e6cff")
-const HAT_BAND_COLOR := Color("ffd54a")
-const HURT_COLOR := Color("ff5a5a")
+const BODY_COLOR := PlaceholderArt.PLAYER_BODY
+const HURT_COLOR := PlaceholderArt.PLAYER_HURT
+## Sprite brightness while dash invulnerability is active.
+const DASH_GLOW := Color(1.6, 1.6, 1.6)
 const BODY_RADIUS := 11.0
 const HURT_FLASH_TIME := 0.15
 
@@ -27,6 +26,7 @@ const HURT_FLASH_TIME := 0.15
 @onready var auto_weapon: AutoWeapon = $AutoWeapon
 @onready var active_ability: AreaBlastAbility = $ActiveAbility
 @onready var camera: ShakeCamera = $Camera
+@onready var sprite: Sprite2D = $Sprite
 
 var stats := StatSheet.new()
 var dash_cooldown := Cooldown.new()
@@ -43,10 +43,15 @@ var _dash_direction: Vector2 = Vector2.RIGHT
 var _dash_buffer_left: float = 0.0
 var _hurt_flash_left: float = 0.0
 var _anim_time: float = 0.0
+var _texture: Texture2D
+var _hurt_texture: Texture2D
 
 
 func _ready() -> void:
 	_build_stats()
+	_texture = PlaceholderArt.player()
+	_hurt_texture = PlaceholderArt.player(true)
+	sprite.texture = _texture
 	dash_cooldown.duration = data.dash_cooldown
 	health.health_changed.connect(_on_health_changed)
 	health.died.connect(_on_health_died)
@@ -74,7 +79,7 @@ func attach_to_world(projectile_parent: Node, p_effects_parent: Node) -> void:
 func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	_hurt_flash_left = maxf(_hurt_flash_left - delta, 0.0)
-	queue_redraw()
+	_update_sprite()
 	if is_dead():
 		velocity = Vector2.ZERO
 		return
@@ -212,32 +217,17 @@ func _on_health_died() -> void:
 	died.emit()
 
 
-func _draw() -> void:
-	var alpha := 1.0
+## Visual state via texture swap and modulate only (no per-frame redraw).
+func _update_sprite() -> void:
+	var tint := Color.WHITE
 	if is_dead():
-		alpha = 0.35
+		tint.a = 0.35
 	elif _hurt_invuln_left > 0.0 and fmod(_anim_time, 0.12) < 0.06:
-		alpha = 0.45  # blink while protected after a hit
-	var body := BODY_COLOR
-	if _hurt_flash_left > 0.0:
-		body = HURT_COLOR
+		tint.a = 0.45  # blink while protected after a hit
 	elif _dash_invuln_left > 0.0:
-		body = BODY_COLOR.lightened(0.45)
-
-	# Shadow.
-	draw_set_transform(Vector2(0, 10), 0.0, Vector2(1.0, 0.4))
-	draw_circle(Vector2.ZERO, 12.0, Color(0, 0, 0, 0.35 * alpha))
-	draw_set_transform(Vector2.ZERO)
-	# Robe.
-	draw_circle(Vector2.ZERO, BODY_RADIUS + 1.5, Color(OUTLINE_COLOR, alpha))
-	draw_circle(Vector2.ZERO, BODY_RADIUS, Color(body, alpha))
-	# Eyes look where the player is moving.
-	var eye_shift := Vector2(facing.x * 3.0, maxf(facing.y, -0.3) * 2.0)
-	draw_circle(Vector2(-3.5, 1.0) + eye_shift, 2.0, Color(1, 1, 1, alpha))
-	draw_circle(Vector2(3.5, 1.0) + eye_shift, 2.0, Color(1, 1, 1, alpha))
-	# Wizard hat: readable silhouette that separates the player from enemies.
-	var hat := PackedVector2Array([Vector2(-11, -5), Vector2(11, -5), Vector2(4 + facing.x * 3.0, -27)])
-	draw_colored_polygon(hat, Color(HAT_COLOR, alpha))
-	draw_polyline(PackedVector2Array([hat[0], hat[2], hat[1]]), Color(OUTLINE_COLOR, alpha), 1.5)
-	draw_line(Vector2(-12, -5), Vector2(12, -5), Color(OUTLINE_COLOR, alpha), 3.0)
-	draw_line(Vector2(-8, -8), Vector2(8, -8), Color(HAT_BAND_COLOR, alpha), 2.0)
+		tint = DASH_GLOW
+	sprite.modulate = tint
+	sprite.flip_h = facing.x < 0.0
+	var wanted := _hurt_texture if _hurt_flash_left > 0.0 else _texture
+	if sprite.texture != wanted:
+		sprite.texture = wanted

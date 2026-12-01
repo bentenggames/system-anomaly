@@ -8,6 +8,7 @@ func test_input_actions_are_mapped() -> void:
 		&"move_up": [KEY_W, KEY_UP], &"move_down": [KEY_S, KEY_DOWN],
 		&"dash": [KEY_SPACE], &"ability_active": [KEY_Q],
 		&"pause": [KEY_ESCAPE, KEY_P], &"restart": [KEY_R],
+		&"toggle_debug_overlay": [KEY_F3],
 	}
 	for action: StringName in expected:
 		if not check(InputMap.has_action(action), "missing input action %s" % action):

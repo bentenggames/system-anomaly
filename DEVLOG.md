@@ -3,6 +3,48 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-01 — Performance fix: Web build got laggy as enemies piled up
+
+**Report (director):** the browser build "gets really laggy".
+
+**Cause (measured, not guessed):** every entity redrew itself each frame with
+immediate-mode shapes (circles, polygons, arcs), and each shape became its own draw
+call. Floor decorations cost ~200 draw calls; each goblin added ~9. WebGL draw calls
+are expensive, so the frame rate fell as the horde grew. Scripts and physics were
+cheap (~1 ms per frame natively late in a fight). There was no node or memory leak:
+the node count plateaus.
+
+**Fix:**
+- `PlaceholderArt` rasterizes each placeholder sprite once on the CPU (cached
+  textures); the player, enemies, XP orbs and bolts are now `Sprite2D`s, which the
+  renderer batches. Hit flash, blink and dash glow use texture swaps and `modulate`.
+- The arena floor, decorations and walls are baked into one cached texture (1 draw
+  call). Decorations now use a fixed layout instead of changing every run.
+- Enemy HP bars are a separate node on their own z layer, redrawn only on damage.
+- HUD timer colour is assigned only when it changes.
+- Added an **F3 performance overlay** (FPS, frame time, draw calls, enemies, nodes)
+  and a debug-only `--invulnerable` command-line flag for soak tests.
+
+**Measurements (same scripted 60 s encounter, before → after):**
+
+| Measure | Before | After |
+|---|---|---|
+| Draw calls, early / late (≈37 enemies) | 257 / 581 | 44 / 45 |
+| Primitives per frame, late | ~23,000 | ~1,000 |
+| Native frame cost late, software GL (`tools/perf_probe.gd`) | 21.2 ms | 9.6 ms |
+| Chromium Web build FPS, first 10 s → last 10 s (`tools/web_perf.cjs`, SwiftShader) | 20 → 12 | 30 → 26.5 |
+| Worst frame hitch in the browser | up to 150 ms | ~50 ms |
+
+The browser numbers come from software rendering (no GPU in the cloud container),
+so absolute FPS is far below a real machine; the before/after trend is the point.
+One-time texture baking costs ~27 ms natively at startup (behind the start screen)
+and is cached for restarts. The bot playtest gives identical results before and after
+(8/12 wins, same kills), so gameplay is unchanged. All 51 tests pass.
+
+**Not verified:** frame rate on the director's own machine and GPU. Press F3 in game
+to read it. Rendering at 2× pixel density (Retina) costs 4× the pixels: trivial on a
+GPU, but if F3 still shows low FPS there, capping render resolution is the next lever.
+
 ## 2026-12-01 — Milestone 1: Core Combat Prototype
 
 Branch: `claude/dreamy-galileo-vpg1sa` (not merged to `main`).

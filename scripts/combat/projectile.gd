@@ -31,6 +31,7 @@ func _ready() -> void:
 	shape.radius = radius
 	$CollisionShape2D.shape = shape
 	rotation = direction.angle()
+	$Sprite.texture = PlaceholderArt.bolt(color, radius)
 	body_entered.connect(_on_body_entered)
 
 
@@ -69,10 +70,3 @@ func _expire() -> void:
 	_spent = true
 	set_deferred("monitoring", false)
 	queue_free()
-
-
-func _draw() -> void:
-	# Drawn along +x; the node is rotated to face its direction.
-	draw_line(Vector2(-radius * 4.0, 0), Vector2.ZERO, Color(color, 0.45), radius * 1.2)
-	draw_circle(Vector2.ZERO, radius + 1.5, Color(color, 0.6))
-	draw_circle(Vector2.ZERO, radius * 0.6, Color.WHITE)

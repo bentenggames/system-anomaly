@@ -42,6 +42,9 @@ func start_encounter() -> void:
 	encounter = encounter_scene.instantiate() as Encounter
 	encounter_host.add_child(encounter)
 	encounter.finished.connect(_on_encounter_finished)
+	# Debug/soak-test flag; only settable from the command line, never in normal play.
+	if "--invulnerable" in OS.get_cmdline_user_args():
+		encounter.player.debug_invulnerable = true
 	hud.bind(encounter)
 	encounters_started += 1
 

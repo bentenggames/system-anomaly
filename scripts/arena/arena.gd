@@ -1,7 +1,10 @@
 class_name Arena
 extends Node2D
-## Bounded rectangular combat arena. Builds wall colliders and draws placeholder
+## Bounded rectangular combat arena. Builds wall colliders and shows placeholder
 ## cavern floor art. The play area spans Rect2(Vector2.ZERO, size).
+##
+## The floor, decorations and walls are baked once into a single cached texture, so
+## the whole background costs one draw call (drawn live it was ~250 per frame).
 
 const WALL_THICKNESS := 64.0
 const TILE := 64.0
@@ -17,12 +20,17 @@ const WALL := Color("343a4f")
 const WALL_TOP := Color("4a5370")
 const WALL_EDGE := Color("0b0d12")
 
+## Decorations use a fixed layout so the baked floor can be reused across runs.
+const DECOR_SEED := 7
+
+static var _floor_cache: Dictionary[Vector2, Texture2D] = {}
+
 var size: Vector2 = Vector2(1600, 1000)
 var _walls: Array[StaticBody2D] = []
-var _decor: Array[Dictionary] = []
+var _floor_sprite: Sprite2D
 
 
-func build(p_size: Vector2, decor_seed: int = 1) -> void:
+func build(p_size: Vector2) -> void:
 	size = p_size
 	for wall in _walls:
 		wall.queue_free()
@@ -32,8 +40,12 @@ func build(p_size: Vector2, decor_seed: int = 1) -> void:
 	_add_wall(Rect2(-t, size.y, size.x + 2.0 * t, t))  # bottom
 	_add_wall(Rect2(-t, 0.0, t, size.y))  # left
 	_add_wall(Rect2(size.x, 0.0, t, size.y))  # right
-	_generate_decor(decor_seed)
-	queue_redraw()
+	if _floor_sprite == null:
+		_floor_sprite = Sprite2D.new()
+		_floor_sprite.centered = false
+		add_child(_floor_sprite)
+	_floor_sprite.texture = floor_texture(size)
+	_floor_sprite.position = get_outer_rect().position
 
 
 func get_play_rect() -> Rect2:
@@ -63,54 +75,54 @@ func _add_wall(rect: Rect2) -> void:
 	_walls.append(body)
 
 
-func _generate_decor(decor_seed: int) -> void:
-	_decor.clear()
+## Cached baked floor for an arena of this size.
+static func floor_texture(arena_size: Vector2) -> Texture2D:
+	if not _floor_cache.has(arena_size):
+		_floor_cache[arena_size] = ImageTexture.create_from_image(_paint_floor(arena_size))
+	return _floor_cache[arena_size]
+
+
+static func _paint_floor(arena_size: Vector2) -> Image:
+	var t := WALL_THICKNESS
+	var play := Rect2(Vector2.ZERO, arena_size)
+	var outer := play.grow(t)
+	var p := PlaceholderArt.Painter.new(Vector2i(outer.size), Vector2(t, t))
+	p.rect(play, FLOOR_A)
+	for x in ceili(arena_size.x / TILE):
+		for y in ceili(arena_size.y / TILE):
+			if (x + y) % 2 == 0:
+				p.rect(Rect2(x * TILE, y * TILE, TILE, TILE).intersection(play), FLOOR_B)
+
 	var rng := RandomNumberGenerator.new()
-	rng.seed = decor_seed
-	var count := int(size.x * size.y / 9000.0)
-	for i in count:
-		var pos := Vector2(rng.randf_range(16.0, size.x - 16.0), rng.randf_range(16.0, size.y - 16.0))
+	rng.seed = DECOR_SEED
+	for i in int(arena_size.x * arena_size.y / 9000.0):
+		var pos := Vector2(rng.randf_range(16.0, arena_size.x - 16.0), rng.randf_range(16.0, arena_size.y - 16.0))
 		var kind := rng.randi_range(0, 9)
 		if kind <= 5:
-			_decor.append({"type": "pebble", "pos": pos, "r": rng.randf_range(1.5, 4.0)})
+			p.circle(pos, rng.randf_range(1.5, 4.0), PEBBLE)
 		elif kind <= 8:
 			var dir := Vector2.from_angle(rng.randf() * TAU)
-			_decor.append({"type": "crack", "pos": pos, "dir": dir, "len": rng.randf_range(10.0, 26.0)})
+			var length := rng.randf_range(10.0, 26.0)
+			var mid := pos + dir * length * 0.5 + dir.orthogonal() * 3.0
+			p.line(pos, mid, 2.0, CRACK)
+			p.line(mid, pos + dir * length, 2.0, CRACK)
 		else:
-			_decor.append({"type": "moss", "pos": pos, "r": rng.randf_range(6.0, 14.0)})
+			p.circle(pos, rng.randf_range(6.0, 14.0), Color(MOSS, 0.5))
+
+	# Walls, with a lighter inner lip so the boundary is obvious.
+	p.rect(Rect2(outer.position, Vector2(outer.size.x, t)), WALL)
+	p.rect(Rect2(Vector2(outer.position.x, arena_size.y), Vector2(outer.size.x, t)), WALL)
+	p.rect(Rect2(Vector2(outer.position.x, 0.0), Vector2(t, arena_size.y)), WALL)
+	p.rect(Rect2(Vector2(arena_size.x, 0.0), Vector2(t, arena_size.y)), WALL)
+	_frame(p, play.grow(9.0), 6.0, WALL_TOP)
+	_frame(p, play.grow(1.0), 2.0, WALL_EDGE)
+	_frame(p, outer, 2.0, WALL_EDGE)
+	return p.image
 
 
-func _draw() -> void:
-	var play := get_play_rect()
-	draw_rect(play, FLOOR_A)
-	var cols := ceili(size.x / TILE)
-	var rows := ceili(size.y / TILE)
-	for x in cols:
-		for y in rows:
-			if (x + y) % 2 == 0:
-				draw_rect(Rect2(x * TILE, y * TILE, TILE, TILE).intersection(play), FLOOR_B)
-	for d in _decor:
-		match d["type"]:
-			"pebble":
-				draw_circle(d["pos"], d["r"], PEBBLE)
-			"crack":
-				var a: Vector2 = d["pos"]
-				var dir: Vector2 = d["dir"]
-				var length: float = d["len"]
-				var mid := a + dir * length * 0.5 + dir.orthogonal() * 3.0
-				draw_polyline(PackedVector2Array([a, mid, a + dir * length]), CRACK, 2.0)
-			"moss":
-				draw_circle(d["pos"], d["r"], Color(MOSS, 0.5))
-	# Walls with a lighter inner lip so the boundary is obvious.
-	var outer := get_outer_rect()
-	var t := WALL_THICKNESS
-	for rect: Rect2 in [
-		Rect2(outer.position, Vector2(outer.size.x, t)),
-		Rect2(Vector2(outer.position.x, size.y), Vector2(outer.size.x, t)),
-		Rect2(Vector2(outer.position.x, 0.0), Vector2(t, size.y)),
-		Rect2(Vector2(size.x, 0.0), Vector2(t, size.y)),
-	]:
-		draw_rect(rect, WALL)
-	draw_rect(play.grow(6.0), WALL_TOP, false, 6.0)
-	draw_rect(play, WALL_EDGE, false, 2.0)
-	draw_rect(outer, WALL_EDGE, false, 4.0)
+## Rectangle outline of `width` drawn inward from `area`'s edges.
+static func _frame(p: PlaceholderArt.Painter, area: Rect2, width: float, color: Color) -> void:
+	p.rect(Rect2(area.position, Vector2(area.size.x, width)), color)
+	p.rect(Rect2(Vector2(area.position.x, area.end.y - width), Vector2(area.size.x, width)), color)
+	p.rect(Rect2(area.position, Vector2(width, area.size.y)), color)
+	p.rect(Rect2(Vector2(area.end.x - width, area.position.y), Vector2(width, area.size.y)), color)

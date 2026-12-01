@@ -44,7 +44,9 @@ func _process(_delta: float) -> void:
 	var duration := _encounter.data.duration
 	var remaining := _encounter.get_remaining_time()
 	_timer_label.text = format_time(ceilf(remaining))
-	_timer_label.label_settings.font_color = WARNING_COLOR if remaining <= 10.0 else Color.WHITE
+	var timer_color := WARNING_COLOR if remaining <= 10.0 else Color.WHITE
+	if _timer_label.label_settings.font_color != timer_color:
+		_timer_label.label_settings.font_color = timer_color
 	_time_bar.ratio = _encounter.elapsed / duration if duration > 0.0 else 1.0
 	_elapsed_label.text = "ELAPSED %s / %s" % [format_time(floorf(_encounter.elapsed)), format_time(duration)]
 	var player := _encounter.player

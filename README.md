@@ -41,6 +41,7 @@ when the tab loses focus.
 | Pause / resume | Esc or P (use P if Esc exits browser fullscreen) |
 | Restart | R (from the pause or result screen) |
 | Start | Click or any key on the start screen |
+| Performance overlay (FPS, draw calls) | F3 |
 
 Magic Bolt fires automatically at the nearest enemy within range. WASD uses physical
 key positions, so it also works on AZERTY and similar layouts.
@@ -101,6 +102,18 @@ Rough difficulty estimate from a heuristic bot that plays full encounters (not a
 godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=12 --mode=kite
 ```
 
+Performance profile of a full encounter (draw calls need a display, so use Xvfb on Linux):
+
+```bash
+xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 --resolution 1280x720 -s res://tools/perf_probe.gd
+```
+
+Frame rate of the exported Web build in headless Chromium over a full encounter (software rendering, so compare builds rather than reading absolute FPS):
+
+```bash
+node tools/web_perf.cjs build/web 60
+```
+
 Screenshots of the real game (needs a display; on Linux use Xvfb):
 
 ```bash
@@ -144,13 +157,15 @@ scripts/
   enemies/     Enemy state machine (spawning, active, dead), SpawnTelegraph
   pickups/     XpOrb
   effects/     Fx helpers, RingEffect, FloatingText (damage numbers)
-  arena/       Arena walls and placeholder floor art
-  ui/          Hud, MenuOverlay, MeterBar, CooldownSlot
+  arena/       Arena walls and baked floor texture
+  art/         PlaceholderArt: sprites rasterized once and cached (keeps draw calls low)
+  ui/          Hud, MenuOverlay, MeterBar, CooldownSlot, PerfOverlay (F3)
   data/        Resource classes: PlayerData, WeaponData, ActiveAbilityData, EnemyData, EncounterData
   core/        NodeUtils
 data/          .tres tuning files
 tests/         headless test runner, suites, combat sandbox
-tools/         run_checks.sh, Godot installer, bot playtest, screenshot capture, web smoke test
+tools/         run_checks.sh, Godot installer, bot playtest, perf probe, web perf soak,
+               screenshot capture, web smoke test
 .github/workflows/web.yml   CI: test, export, publish to gh-pages
 ```
 

@@ -19,11 +19,12 @@ const FLASH_TIME := 0.08
 ## Chasers stop pushing once this close to the target centre (plus their radius),
 ## which still overlaps the player's hurtbox so contact damage applies.
 const STOP_DISTANCE := 10.0
-const EYE_COLOR := Color("ff4d4d")
 
 @onready var health: HealthComponent = $Health
 @onready var collision_shape: CollisionShape2D = $CollisionShape2D
 @onready var telegraph: SpawnTelegraph = $SpawnTelegraph
+@onready var sprite: Sprite2D = $Sprite
+@onready var health_bar: EnemyHealthBar = $HealthBar
 
 var data: EnemyData
 var target: Node2D
@@ -35,6 +36,8 @@ var _state_time: float = 0.0
 var _knockback: Vector2 = Vector2.ZERO
 var _flash_left: float = 0.0
 var _look: Vector2 = Vector2.DOWN
+var _texture: Texture2D
+var _flash_texture: Texture2D
 
 
 ## Call before adding to the tree. speed_roll in [-1, 1] applies the data's speed variance.
@@ -53,6 +56,12 @@ func _ready() -> void:
 	shape.radius = data.body_radius
 	collision_shape.shape = shape
 	telegraph.radius = data.body_radius + 6.0
+	_texture = PlaceholderArt.enemy(data)
+	_flash_texture = PlaceholderArt.enemy(data, true)
+	sprite.texture = _texture
+	health_bar.width = data.body_radius * 2.0
+	health_bar.position = Vector2(0, -data.body_radius - 9.0)
+	health.health_changed.connect(_on_health_changed)
 	health.setup(data.max_health)
 	health.died.connect(_on_health_died)
 	_enter_state(State.SPAWNING)
@@ -69,10 +78,12 @@ func _enter_state(new_state: State) -> void:
 		State.ACTIVE:
 			collision_layer = ENEMY_LAYER
 			telegraph.visible = false
+			sprite.modulate.a = 1.0
 		State.DEAD:
 			collision_layer = 0
 			collision_mask = 0
 			telegraph.visible = false
+			health_bar.visible = false
 			velocity = Vector2.ZERO
 
 
@@ -82,11 +93,21 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.SPAWNING:
 			telegraph.progress = clampf(_state_time / maxf(data.spawn_telegraph_time, 0.001), 0.0, 1.0)
+			sprite.modulate.a = 0.15 + 0.35 * telegraph.progress  # faint preview of what is coming
 			if _state_time >= data.spawn_telegraph_time:
 				_enter_state(State.ACTIVE)
 		State.ACTIVE:
 			_update_chase(delta)
-	queue_redraw()
+			_update_sprite()
+
+
+## Sprite-only animation: no per-frame redraw, so goblins batch into few draw calls.
+func _update_sprite() -> void:
+	sprite.position.y = sin(_state_time * 12.0 + float(spawn_index))
+	sprite.flip_h = _look.x < 0.0
+	var wanted := _flash_texture if _flash_left > 0.0 else _texture
+	if sprite.texture != wanted:
+		sprite.texture = wanted
 
 
 func _update_chase(delta: float) -> void:
@@ -139,45 +160,13 @@ func take_hit(amount: float, knockback: Vector2 = Vector2.ZERO) -> float:
 	return applied
 
 
+func _on_health_changed(current: float, maximum: float) -> void:
+	health_bar.ratio = current / maximum
+	health_bar.visible = current < maximum and state != State.DEAD
+
+
 func _on_health_died() -> void:
 	_enter_state(State.DEAD)
 	remove_from_group(&"enemies")  # immediately invisible to targeting
 	died.emit(self)
 	queue_free()
-
-
-func _draw() -> void:
-	var r := data.body_radius
-	var alpha := 1.0
-	if state == State.SPAWNING:
-		alpha = 0.15 + 0.35 * telegraph.progress  # faint preview of what is coming
-	var body := Color.WHITE if _flash_left > 0.0 else data.body_color
-	var outline := data.outline_color
-	var bob := sin(_state_time * 12.0 + float(spawn_index)) * 1.0 if state == State.ACTIVE else 0.0
-
-	draw_set_transform(Vector2(0, r * 0.8), 0.0, Vector2(1.0, 0.4))
-	draw_circle(Vector2.ZERO, r, Color(0, 0, 0, 0.3 * alpha))
-	draw_set_transform(Vector2(0, bob))
-	# Pointed ears drawn first so the head overlaps their base.
-	for side: float in [-1.0, 1.0]:
-		var ear := PackedVector2Array([
-			Vector2(side * r * 0.45, -r * 0.55),
-			Vector2(side * r * 1.35, -r * 0.95),
-			Vector2(side * r * 0.85, -r * 0.1),
-		])
-		draw_colored_polygon(ear, Color(body.darkened(0.25), alpha))
-		var ear_outline := ear.duplicate()
-		ear_outline.append(ear[0])
-		draw_polyline(ear_outline, Color(outline, alpha), 1.5)
-	draw_circle(Vector2.ZERO, r + 1.5, Color(outline, alpha))
-	draw_circle(Vector2.ZERO, r, Color(body, alpha))
-	var eye_shift := _look * 3.0
-	draw_circle(Vector2(-4, -1) + eye_shift, 2.2, Color(EYE_COLOR, alpha))
-	draw_circle(Vector2(4, -1) + eye_shift, 2.2, Color(EYE_COLOR, alpha))
-	draw_set_transform(Vector2.ZERO)
-
-	if state == State.ACTIVE and health.current < health.max_health:
-		var width := r * 2.0
-		var bar := Rect2(Vector2(-r, -r - 9.0), Vector2(width, 3.0))
-		draw_rect(bar, Color(0, 0, 0, 0.7))
-		draw_rect(Rect2(bar.position, Vector2(width * health.ratio(), 3.0)), Color("ff6b5a"))

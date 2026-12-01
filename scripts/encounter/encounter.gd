@@ -40,7 +40,7 @@ func _ready() -> void:
 	var run_seed := data.random_seed if data.random_seed != 0 else randi()
 	spawner = EnemySpawner.new(data, run_seed)
 	_fx_rng.seed = run_seed + 1
-	arena.build(data.arena_size, run_seed)
+	arena.build(data.arena_size)
 
 	player = player_scene.instantiate() as Player
 	if player_data_override != null:
