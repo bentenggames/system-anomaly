@@ -1,0 +1,88 @@
+# System Anomaly — Project Memory
+
+## Project vision
+Build an original single-player, top-down 2D fantasy action RPG with survivors-style combat, branching roguelite expeditions, and a persistent character. The fantasy is becoming an exceptionally powerful adventurer through rare talents, skill evolution, and intelligent build choices. Inspirations: Vampire Survivors (automatic attacks and hordes), Slay the Spire (branching encounter maps), and Daydreaming Prodigy (fantasy progression themes). Shogun Showdown is an earlier explored direction, not the selected combat model. Do not copy protected characters, stories, art, audio, or code. Working title: System Anomaly.
+
+## Decisions and priorities
+- Engine: Godot 4.x, typed GDScript, desktop PC, keyboard/mouse, offline single-player. Use the installed Godot version; avoid dependencies and paid assets.
+- Presentation: top-down 2D, readable pixel-art-inspired placeholders first. Gameplay before polish.
+- Combat: real-time movement, automatic weapons, manual dash and one active ability. Bosses use telegraphed attacks, positioning and vulnerability windows. No separate turn-based mode.
+- Progression: permanent adventurer + temporary expedition build. Death matters but never deletes the character or secured gear.
+- Scope: build a tiny complete vertical slice before adding content. All numbers below are initial tuning hypotheses, not final balance.
+
+## Core loop
+Town → choose dungeon → select a connected encounter on a generated branching map → fight / choose rewards / rest → defeat boss or extract at a designated node → bank rewards in town → equip and upgrade → unlock harder dungeons.
+
+Regular encounters last 60–90 seconds; an initial expedition should take about 5–10 minutes. Combat rooms are bounded arenas. Health carries between nodes; rest restores some health. Clearing a room pauses combat and offers three distinct temporary upgrades. The player chooses one. Experience orbs earned inside combat may contribute to run XP; avoid adding a second competing upgrade UI in the first prototype.
+
+## Combat contract
+- WASD or arrows move; Space dashes; Q uses the equipped active ability; Escape pauses. Normalize diagonal movement. Support input remapping later.
+- Default automatic weapon targets nearest valid enemy within range, with stable tie-breaking. Other weapons can use directional, area or orbit targeting.
+- Dash grants a short invulnerability window and has a cooldown. Active ability targets the mouse in the prototype; show targeting and cooldown clearly.
+- Enemies have explicit move, windup, attack and recovery states where appropriate. Telegraphs must be visible above effects and provide an actionable safe area. Avoid unavoidable damage and offscreen attacks.
+- Contact damage uses a cooldown, not every physics frame. Clamp health; death and encounter completion must resolve only once.
+- Later builds can include six auto skills, two actives and one ultimate; prototype uses one auto weapon, one active and dash.
+
+## Boss design
+A boss is not a large ordinary enemy. It tests positioning while letting strong builds shorten encounters. Do not impose long mandatory invulnerability phases that invalidate DPS.
+First boss: Goblin King. Example mechanics: clearly marked frontal charge, radial projectile burst with gaps, short recovery after attacks; at 50% HP add a new pattern or faster cadence. Use distinct telegraphs, consistent timing, and a brief exposed damage-bonus window. No required damage type; all legal builds can win. A strong build can still kill quickly. Boss room is a separate arena; ordinary enemy spawning is disabled unless the boss explicitly summons adds. Winning grants a secured progression reward after settlement.
+
+## Progression and economy
+| Layer | Examples | Lifetime |
+|---|---|---|
+| Profile | discovered talents/classes, settings | across characters |
+| Character | level, XP, base stats, secured equipment, unlocked skills, class, talent, gold, dungeon access | across expeditions |
+| Expedition | current HP, map, route, temporary upgrades, unbanked XP/gold/items | current run |
+
+Prototype: permanent level, gold, one gear slot, one permanent skill upgrade, one fixed talent. Later: strength/intelligence/vitality/agility, equipment rarities, unique talents, skill fusion, mastery, hidden classes, bloodlines and titles. Avoid implementing these later systems now.
+
+Initial balance: HP 100, auto attack damage 10, interval 0.8 s, movement 200 px/s; dash cooldown 3 s; active cooldown 8 s. Make all values editable in data. Character level grants +5 max HP and +1 base damage; level threshold starts at 100 XP, increasing by 50 per level. Permanent upgrades are modest and dungeon ranks create new challenges. Older dungeons should not silently scale to character level. Prevent infinite farming exploits later via reduced rewards for trivial encounters, not hidden enemy scaling.
+
+Temporary upgrades: +20% auto damage, +15% attack speed, +15% move speed, +1 projectile (only when implemented), +10% area (only when implemented). Offer only implemented upgrades; cap cooldown reduction and movement speed. Temporary upgrades reset after any expedition end. Permanent skill unlocks expand loadout options, not unlimited simultaneous abilities.
+
+### Settlement rules (chosen defaults)
+- Successful boss clear: bank 100% of unbanked XP, gold and loot; unlock next dungeon if applicable.
+- Voluntary extraction at a designated extraction/rest node: bank 100% of accumulated XP, gold and loot, no boss unlock.
+- Death: bank 25% of earned XP (round down); lose all unbanked gold and loot; retain all previously secured progression, equipment and skills. Return to town at full health.
+- Never bank temporary blessings. Apply settlement exactly once per run ID, even after crash or reload. All accumulated rewards are pending until settlement.
+
+## Map and content
+Generate a seeded directed acyclic graph with forward-only edges, no unreachable nodes, and at least one path from start to boss. Map moves upward visually. First dungeon: Goblin Caverns, F-rank. Start → branching combat rooms → rest or elite/combat → boss. Aim for 4–6 selected nodes per run; every path reaches boss unless voluntarily extracted. Only connected next nodes may be selected. Later add merchant, treasure, events, hidden dungeons and awakening shrines. One map UI, no traversable overworld in prototype; town is a menu.
+
+Prototype enemies: chaser, ranged enemy, charging brute. Boss: Goblin King. Auto weapon: Magic Bolt. Active: targeted area blast. Starting talent: Adventurer's Instinct (e.g. +10% XP, applied once to earned XP). Prototype gear: one weapon upgrade bought in town for gold. Keep content original and easy to extend.
+
+## Architecture
+Separate simulation from UI; prefer small scenes and composition over deep inheritance. Suggested layout (adapt to existing project):
+- `project.godot`, `scenes/` (town, map, arena, player, enemies, projectiles, reward screen), `scripts/` (combat, run, progression, persistence, UI), `data/` (Resources for weapon/enemy/upgrade/dungeon definitions), `tests/`, `README.md`.
+- Game flow controller owns state transitions: town, map, combat, reward, settlement. Run state owns map seed, node, completed nodes, health and temporary stats. Character state owns permanent values. Combat entities do not directly write saves or mutate permanent progression.
+- Use signals for events such as death, XP pickup and encounter cleared. Prefer typed custom Resources for static content and plain serializable values for saved state. Use delta-based movement, collision layers and masks. Avoid per-enemy searches of all nodes every frame; optimize only after profiling. Consider object pooling and spatial queries once hordes require them.
+- Centralize stat calculation (base + additive bonuses, then multiplicative modifiers); clearly define attack speed versus cooldown. No duplicated stat logic in UI.
+- Generate placeholder visuals with Godot primitives or simple local assets. No external asset download is required.
+
+## Persistence contract
+Use `user://` not project directory. One versioned JSON save envelope for the prototype is preferable to multiple files because character and run settlement must commit together. Logical sections: profile, character, active_run (nullable), last settlement/run ID, schema_version. Write a temp file then replace using a platform-appropriate checked rename; retain previous valid backup and handle errors. Do not silently overwrite a corrupt save with defaults. Validate loaded types/ranges and provide readable errors. Save after character creation, equipment changes, map generation, each node selection/entry checkpoint, reward selection, and expedition settlement.
+- Save run ID, seed, generated graph (or deterministic regeneration with generator version), current node, visited nodes, pending rewards, run stats, upgrade choices where pending, and RNG state or deterministic per-node seed.
+- MVP resume policy: resume at the last safe encounter-entry checkpoint or map/reward screen; quitting mid-combat restarts that encounter from its saved entry state. Never retain partial loot from a restarted battle; never reroll an already offered reward. Clearly disclose this behavior to players. Exact mid-combat resume is deferred.
+- On death/win/extraction, settle permanent state and clear active run in one saved transaction. Track the settled run ID and prevent double rewards. If saving fails, show error and allow retry instead of silently continuing.
+
+## Delivery milestones
+1. **Combat prototype:** one arena, player movement, dash, automatic weapon, active blast, one chaser, timed waves, HP, death/restart, simple win screen. Playable with placeholders.
+2. Add ranged enemy, brute, and three temporary upgrade choices; add a separate boss encounter with telegraphs and recovery.
+3. Town, branching seeded map, rest/extract, combat-to-map flow, complete dungeon loop.
+4. Permanent character XP/gold/equipment, settlement, versioned save/load, restart and resume tests.
+5. Playtest and balance; add content only after the loop is fun. Future: talents, evolutions, classes, equipment variety, multiple dungeons, audiovisual polish.
+
+## Acceptance tests for complete vertical slice
+- A fresh player can enter town, start a dungeon, choose a legal path, complete combat, select an upgrade, beat boss and return to town.
+- Movement, attack intervals, dash and cooldowns behave consistently at different frame rates; no duplicate death/reward signals.
+- Map has no dead ends/unreachable nodes; illegal node selection fails; same seed and generator version produce same graph.
+- Temporary upgrades disappear on settlement; permanent level/gold/equipment persist after closing and reopening the game.
+- Death banks exactly 25% of pending XP and no pending gold/loot; extraction and win bank exactly once.
+- Quit/relaunch resumes the documented safe checkpoint with no duplicate loot or reward rerolls. Corrupt primary save uses valid backup or reports a recoverable error.
+- Boss telegraphs are readable and all starter builds can win without relying on random luck.
+
+## Working agreement for Claude
+Read this file at the start of each coding session. Inspect existing repository and git status before modifying anything. Do not overwrite unrelated user work or introduce large dependencies without approval. Follow the next incomplete milestone, not the entire roadmap at once. Keep code readable and typed; do not add speculative systems. Run available headless checks/tests and report exact commands, results, and limitations; never claim playtesting if not performed. If Godot is unavailable, still create valid project files and describe how to run locally. Maintain a short `DEVLOG.md` with decisions, completed features, known bugs, and next steps. Update this memory file only for actual agreed design changes, not unapproved scope expansion. Commit only if requested.
+
+## Current status
+Design only. No existing repository, engine installation, or game assets have been verified. Start at milestone 1. Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit user direction.
