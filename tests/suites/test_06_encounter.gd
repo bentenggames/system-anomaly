@@ -82,7 +82,7 @@ func test_full_encounter_caps_alive_and_counts_xp() -> void:
 func test_kill_drops_xp_that_is_collected() -> void:
 	var encounter := make_encounter(30.0, true)
 	await simulate(0.1)
-	var chaser := encounter.data.enemy_types[0]
+	var chaser := encounter.data.spawn_table[0].enemy
 	var enemy := encounter.spawn_enemy(chaser, encounter.player.global_position + Vector2(60, 0))
 	enemy.activate_now()
 	var kills_before := encounter.kills

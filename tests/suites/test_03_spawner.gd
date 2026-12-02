@@ -5,7 +5,7 @@ var data: EncounterData
 
 
 func before_each() -> void:
-	data = (load("res://data/encounters/trial_arena.tres") as EncounterData).duplicate()
+	data = (load("res://data/encounters/room_1_goblin_warren.tres") as EncounterData).duplicate()
 
 
 func test_first_update_spawns_initial_enemies() -> void:

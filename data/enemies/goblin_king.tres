@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/enemy_data.gd" id="1_enemy_data"]
+[ext_resource type="PackedScene" path="res://scenes/enemies/enemy.tscn" id="2_enemy"]
+[ext_resource type="Resource" path="res://data/enemies/chaser.tres" id="3_chaser"]
+[ext_resource type="Resource" path="res://data/enemies/archer.tres" id="4_archer"]
+[ext_resource type="Script" path="res://scripts/data/behaviors/king_behavior_data.gd" id="5_king_behavior_data"]
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("5_king_behavior_data")
+summon_phase1 = Array[ExtResource("1_enemy_data")]([ExtResource("3_chaser"), ExtResource("3_chaser"), ExtResource("3_chaser"), ExtResource("3_chaser")])
+summon_phase2 = Array[ExtResource("1_enemy_data")]([ExtResource("3_chaser"), ExtResource("3_chaser"), ExtResource("3_chaser"), ExtResource("4_archer"), ExtResource("4_archer")])
+
+[resource]
+script = ExtResource("1_enemy_data")
+id = &"goblin_king"
+display_name = "Goblin King"
+max_health = 1100.0
+move_speed = 80.0
+move_speed_variance = 0.0
+contact_damage = 15.0
+body_radius = 30.0
+xp_value = 50
+spawn_telegraph_time = 1.0
+knockback_resistance = 1.0
+body_color = Color(0.486275, 0.764706, 0.356863, 1)
+outline_color = Color(0.113725, 0.2, 0.0666667, 1)
+sprite_kind = &"king"
+vulnerable_damage_multiplier = 1.5
+is_boss = true
+scene = ExtResource("2_enemy")
+behavior = SubResource("Resource_1")

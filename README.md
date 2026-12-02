@@ -4,9 +4,10 @@ An original single-player, top-down 2D fantasy action RPG with survivors-style c
 branching roguelite expeditions and a persistent adventurer. Built with **Godot 4.7.2**
 and typed GDScript. Design source of truth: [`CLAUDE.md`](CLAUDE.md).
 
-**Current status: Milestone 1, Core Combat Prototype.** One bounded arena, a
-60-second survival encounter, one automatic weapon, one active ability, dash, one
-enemy type. Progress is not saved yet (by design). See [`DEVLOG.md`](DEVLOG.md).
+**Current status: Milestone 2 in progress on `claude/milestone-2` (playable).**
+A short expedition with four rooms (goblins, archers, brutes, mixed), a choice of
+3 temporary upgrades after each room (15 upgrades), and the two-phase Goblin King boss.
+`main` holds Milestone 1. Progress is not saved yet (by design). See [`DEVLOG.md`](DEVLOG.md).
 
 ## Play in your browser
 
@@ -46,6 +47,7 @@ when the tab loses focus.
 | Pause / resume | Esc or P (use P if Esc exits browser fullscreen) |
 | Restart | R (from the pause or result screen) |
 | Start | Click or any key on the start screen |
+| Choose an upgrade (reward screen) | 1, 2, 3 or click a card |
 | Performance overlay (FPS, draw calls) | F3 |
 
 Magic Bolt fires automatically at the nearest enemy within range. WASD uses physical
@@ -104,14 +106,28 @@ godot --headless --path . --fixed-fps 60 -s res://tests/test_runner.gd -- --filt
 Rough difficulty estimate from a heuristic bot that plays full encounters (not a substitute for human playtesting):
 
 ```bash
-godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=12 --mode=kite
+godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=8
+```
+
+Upgrade balance report (each upgrade alone vs. a baseline, same seeds; add `--max` for max stacks):
+
+```bash
+godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --eval-upgrades --seeds=4
+```
+
+Boss only, with the starter build (`--room=5`); `--mode=idle` stands still:
+
+```bash
+godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=8 --room=5
 ```
 
 Performance profile of a full encounter (draw calls need a display, so use Xvfb on Linux):
 
 ```bash
-xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 --resolution 1280x720 -s res://tools/perf_probe.gd
+xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 --resolution 1280x720 -s res://tools/perf_probe.gd -- --room=4
 ```
+
+Add `--stress` for 150 mixed enemies and an effect-heavy build.
 
 Frame rate of the exported Web build in headless Chromium over a full encounter (software rendering, so compare builds rather than reading absolute FPS):
 

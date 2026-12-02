@@ -13,6 +13,26 @@ const MAX_HEALTH := &"max_health"
 const MOVE_SPEED := &"move_speed"
 const AUTO_DAMAGE := &"auto_damage"
 const ATTACK_SPEED := &"attack_speed"
+## Mechanics are stats too, so upgrades are plain data (StatModifierData lists).
+const PROJECTILE_COUNT := &"projectile_count"
+const PIERCE := &"pierce"
+const KNOCKBACK := &"knockback"
+const CHAIN_COUNT := &"chain_count"
+const BURN_DPS := &"burn_dps"
+const POISON_DPS := &"poison_dps"
+const KILL_EXPLOSION_DAMAGE := &"kill_explosion_damage"
+const HEAL_ON_KILL := &"heal_on_kill"
+const DASH_COOLDOWN := &"dash_cooldown"
+const DASH_SHOCKWAVE_DAMAGE := &"dash_shockwave_damage"
+const ACTIVE_COOLDOWN := &"active_cooldown"
+const ACTIVE_DAMAGE := &"active_damage"
+
+## Every stat an upgrade may reference (validated by tests).
+const ALL_STATS: Array[StringName] = [
+	MAX_HEALTH, MOVE_SPEED, AUTO_DAMAGE, ATTACK_SPEED, PROJECTILE_COUNT, PIERCE, KNOCKBACK,
+	CHAIN_COUNT, BURN_DPS, POISON_DPS, KILL_EXPLOSION_DAMAGE, HEAL_ON_KILL, DASH_COOLDOWN,
+	DASH_SHOCKWAVE_DAMAGE, ACTIVE_COOLDOWN, ACTIVE_DAMAGE,
+]
 
 var _base: Dictionary[StringName, float] = {}
 var _flat: Dictionary[StringName, float] = {}
@@ -45,6 +65,10 @@ func clear_modifiers() -> void:
 
 func get_base(stat: StringName) -> float:
 	return _base.get(stat, 0.0)
+
+
+func get_int(stat: StringName) -> int:
+	return roundi(get_value(stat))
 
 
 func get_value(stat: StringName) -> float:

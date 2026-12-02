@@ -18,3 +18,11 @@ extends Resource
 @export var body_color: Color = Color("7cc35b")
 @export var outline_color: Color = Color("1d3311")
 @export var scene: PackedScene
+## Placeholder look: goblin, archer, brute or king (see PlaceholderArt).
+@export var sprite_kind: StringName = &"goblin"
+## How the enemy moves and attacks. Null means a plain chaser.
+@export var behavior: EnemyBehaviorData
+## Damage taken is multiplied by this during vulnerability windows (e.g. after a charge).
+@export var vulnerable_damage_multiplier: float = 1.5
+## Bosses use the HUD boss bar instead of an overhead bar.
+@export var is_boss: bool = false

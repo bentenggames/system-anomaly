@@ -3,6 +3,128 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Milestone 2 approved
+
+The director playtested Milestone 2 ("fun") and approved:
+- the upgrade balance pass and mechanics above, which are the new baseline;
+- 45–60 s combat rooms;
+- the temporary 20% post-room heal. Milestone 3 lowers it to 10% now that rest stops exist.
+
+## 2026-12-02 — Upgrade balance pass (Milestone 2)
+
+Director's request: balance all upgrades, preferring buffs to weak ones; nerf outliers
+such as 1 HP per kill. Measured with
+`bot_playtest.gd -- --eval-upgrades [--max]`. Each upgrade is played alone against
+a baseline with the same seeds, in War Camp (60 s, crowd) and against the Goblin King
+(time to kill). The bot gets 400 max HP so damage and healing are fully measured.
+Boss time to kill is exactly repeatable; crowd numbers vary by about ±3 kills, so only
+large differences count.
+
+**Findings:**
+- Bloodthirst healed about 60–70 HP per room, cancelling almost all damage.
+- Heavy Bolts was worse than no upgrade, because it only added knockback.
+- Split Bolt's 12° fan missed single targets: 0% faster boss at 2 stacks.
+- Sharpened Focus barely helped against 20 HP goblins (still two hits).
+- Arc Chain, Volatile Bolts and Shockwave Dash were weak for rares.
+- Arcane Mastery, Swift Step, Piercing Bolts, Fleet Footed and Vitality were modest.
+
+**Changes** (buffs unless marked):
+
+| Upgrade | Before | After |
+|---|---|---|
+| Sharpened Focus | +20% damage | +25% damage |
+| Fleet Footed | +12% move speed | +15% move speed |
+| Heavy Bolts | +60% knockback | +15% damage, +40% knockback |
+| Vitality | +20 max HP, heal 20 | +25 max HP, heal 25 |
+| Piercing Bolts | +1 pierce | +1 pierce, +10% damage |
+| Swift Step | −20% dash cooldown | −25% dash cooldown (2 stacks reach the 50% floor) |
+| Arcane Mastery | −15% Burst cooldown | −20% Burst cooldown, +15% Burst damage (new `active_damage` stat) |
+| Split Bolt | 12° fan | extra bolts seek the next-nearest enemies; a lone target takes all bolts (4° spread) |
+| Arc Chain | 60% damage, 150 px range | 80% damage, 180 px range |
+| Volatile Bolts | 14 damage, 60 px | 20 damage, 70 px |
+| Shockwave Dash | 25 damage, 80 px | 40 damage, 100 px |
+| **Bloodthirst (nerf)** | 1 HP per kill, max 3 stacks | 1 HP per 4 kills per stack (fractional healing paid in whole points), max 2 stacks |
+
+Unchanged: Quickcast, Ignite, Venom. Venom stays the single-target specialist: −30%
+boss time at 1 stack, but no crowd value.
+
+**Results** (boss time to kill, baseline 80.6 s at 1 stack):
+
+| Upgrade, 1 stack | Before | After |
+|---|---|---|
+| Sharpened Focus | −10% | −20% |
+| Heavy Bolts | +4% | −7% |
+| Piercing Bolts | 0% | −9% |
+| Arcane Mastery | −3% | −12% |
+| Split Bolt | −12% | −39% |
+
+- At max stacks, Split Bolt ×2 gives −59% boss time and the most crowd kills (93 vs 63 baseline).
+- Bloodthirst healing dropped to about a quarter in real rooms.
+- Full expedition (8 bot runs, same seeds): 7/8 wins before and after. The average boss fight is now 59 s (68 s before), ranging 32–95 s. Health entering the boss is lower without Bloodthirst refills.
+- 95 tests pass. Web export and browser smoke test pass.
+
+**Watch in playtest:**
+- Split Bolt is now the strongest rare. Trim it if it dominates.
+- The bot uses Arcane Burst conservatively, so the Arcane Mastery buff is understated.
+
+## 2026-12-01 — Milestone 2: enemy variety, upgrades, expedition, Goblin King (in progress, playable)
+
+Branch `claude/milestone-2` (not merged). Dev build:
+https://bentenggames.github.io/system-anomaly/branches/claude-milestone-2/
+
+**Completed**
+- **Enemy archetypes**, each a controller with explicit windup/attack/recovery states built from data (`EnemyBehaviorData`):
+  - Goblin: chases you; answer with kiting and Arcane Burst.
+  - Goblin Archer: keeps 220–360 px away, shows an aim line that locks 0.35 s before release, and fires a slow arrow. Sidestep or dash, then close in.
+  - Goblin Brute: telegraphs a charge lane that locks before the charge, deals 26 damage, then is dazed for 1.5 s (2.4 s after hitting a wall). While dazed it is harmless and takes +50% damage. Sidestep, then punish.
+  - Enemies only start attacks when 60 px or more inside the screen, so no attacks come from offscreen.
+- **Upgrades:** 15 data files (`data/upgrades/`), 5 common, 6 uncommon and 4 rare, with stack caps of 2–5. Each upgrade is a set of stat modifiers, and combat code turns those stats into mechanics: split bolt, pierce, chain lightning, burn (refreshes), poison (stacks up to 5), kill explosions (no chain reactions), heal on kill, shockwave dash, dash and burst cooldown cuts (floored at 50%), knockback, move speed, damage, attack speed, and Vitality.
+- **Reward offers:** three distinct choices weighted by rarity (60/30/12). Offers are deterministic per run and room and are never rerolled.
+- **Expedition:** four rooms (Goblin Warren 45 s, Archer Nest 50 s, Brute Den 55 s, War Camp 60 s), then the boss room. Health carries over between rooms, with 20% restored after each clear. Upgrades are temporary and reset on a new run. There is a reward screen (click or press 1/2/3), room and upgrade HUD, and a result screen.
+- **Goblin King:** 1,100 HP, separate 1300×850 arena, no ordinary spawns.
+  - Royal Charge: lane locks before he charges.
+  - Radial Volley: 20 orbs with a 4-orb safe gap that is marked green.
+  - Ground Slam: 3 zones (5 in phase 2), always leaving an escape lane.
+  - Summon: goblins (archers too in phase 2), capped at 8 adds.
+  - Every attack ends in a vulnerable recovery: +50% damage, and he is harmless to touch.
+  - Phase 2 at 50% health after a one-time roar: 0.8× tempo, double charge, double volley.
+  - There are no invulnerable phases, and he only attacks from 110 px or more inside the screen.
+- Arcane Burst destroys enemy projectiles. Effect nodes are capped per kind. HUD layout changed: cooldown slots moved to the bottom-left, and boss rooms show the boss bar instead of the big timer.
+- Milestone 1 merged into `main` (pull request #1), with the four decisions approved. `main` publishes to the site root and branches publish to `branches/<name>/`. Verified by running the browser smoke test on the exact files Pages serves (stamp `16a10f8 · main`).
+
+**Design decisions:** heal 20% after each room instead of rest nodes (the map comes later). Rooms last 45–60 s instead of 60–90 s to keep the 5-room run to about 5 minutes. Status effects are tinted with `modulate`, so the optimized sprite rendering is preserved.
+
+**Tests:** 94 headless tests pass (43 new): archer distance, telegraph-before-shot, sidestep and dash dodges, no offscreen attacks, brute charge, daze and wall stun, offer rules and caps, every upgrade mechanic, room → reward → next-room transitions, carried health, restart clearing upgrades, boss telegraphs, the volley gap, slam escape (200 patterns), charge sidestep, vulnerability window, single phase-2 roar, summon cap, and a single victory.
+
+**Bot playtest** (`tools/bot_playtest.gd`; reads telegraphs perfectly, so it is easier than a human):
+
+| Scenario | Result |
+|---|---|
+| Full expedition, random picks | 7/8 wins; one death in room 1; run about 4.5–5 min; boss fight 55–91 s (average 68 s) |
+| Boss only, starter build | 8/8 wins; average 92 s |
+| Standing still | 0/4; dies in room 1 |
+
+**Performance** (`tools/perf_probe.gd`, native software GL, 45 s, late averages):
+
+| Scenario | Enemies | Frame cost | Draw calls | CPU only (headless) |
+|---|---|---|---|---|
+| War Camp | 35 | 9.9 ms | 60 | — |
+| Boss | — | 8.4 ms | 47 | — |
+| Stress: 150 cap, effect-heavy build | 131 | 13.9 ms | 154 | 2.3 ms |
+
+No growth in cost beyond enemy count.
+
+**Not done or not verified**
+- No human playtest of Milestone 2 yet. Balance is a hypothesis.
+- The browser soak (`tools/web_perf.cjs`) was not rerun on the Milestone 2 build.
+- Screenshots were checked by eye before the final HUD and attack-margin fix, but not re-captured after it.
+- No sound.
+
+**Known issues and next steps**
+- Archer silhouettes are small; tell them apart by the bow and hood.
+- Possible tuning after your playtest: boss HP, room lengths, upgrade numbers.
+- Next: playtest feedback, then Milestone 3 (town, seeded branching map, rest and extraction).
+
 ## 2026-12-01 — Milestone 1 approved and merged
 
 - The director approved all four Milestone 1 deviations (start screen, victory

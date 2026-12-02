@@ -12,16 +12,19 @@ var color: Color = Color.WHITE
 var _life: float = 1.0
 var _spent: bool = false
 var _hit_ids: Dictionary[int, bool] = {}
+## Weapon that fired this bolt; resolves on-hit upgrade effects. May be null.
+var _source: AutoWeapon
 
 
-func setup(p_direction: Vector2, p_damage: float, weapon: WeaponData) -> void:
+func setup(p_direction: Vector2, p_damage: float, weapon: WeaponData, source: AutoWeapon = null, p_pierce: int = -1, p_knockback: float = -1.0) -> void:
 	direction = p_direction.normalized()
 	damage = p_damage
 	speed = weapon.projectile_speed
-	knockback = weapon.knockback
-	pierce_left = weapon.pierce
+	knockback = p_knockback if p_knockback >= 0.0 else weapon.knockback
+	pierce_left = p_pierce if p_pierce >= 0 else weapon.pierce
 	radius = weapon.projectile_radius
 	color = weapon.projectile_color
+	_source = source
 	# Fly a little past the targeting range, then expire.
 	_life = weapon.attack_range * 1.25 / maxf(speed, 1.0)
 
@@ -55,7 +58,10 @@ func _on_body_entered(body: Node2D) -> void:
 	if _hit_ids.has(id) or not enemy.is_damageable():
 		return  # already hit, or dying: fly through
 	_hit_ids[id] = true
-	enemy.take_hit(damage, direction * knockback)
+	if is_instance_valid(_source):
+		_source.apply_hit(enemy, damage, direction, knockback)
+	else:
+		enemy.take_hit(damage, direction * knockback, &"bolt")
 	if pierce_left <= 0:
 		_expire()
 	else:

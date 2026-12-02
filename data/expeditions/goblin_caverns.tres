@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="ExpeditionData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/expedition_data.gd" id="1_expedition_data"]
+[ext_resource type="Resource" path="res://data/encounters/room_1_goblin_warren.tres" id="2_room_1_goblin_warren"]
+[ext_resource type="Resource" path="res://data/encounters/room_2_archer_nest.tres" id="3_room_2_archer_nest"]
+[ext_resource type="Resource" path="res://data/encounters/room_3_brute_den.tres" id="4_room_3_brute_den"]
+[ext_resource type="Resource" path="res://data/encounters/room_4_war_camp.tres" id="5_room_4_war_camp"]
+[ext_resource type="Resource" path="res://data/encounters/boss_goblin_king.tres" id="6_boss_goblin_king"]
+[ext_resource type="Resource" path="res://data/upgrades/sharpened_focus.tres" id="7_sharpened_focus"]
+[ext_resource type="Resource" path="res://data/upgrades/quickcast.tres" id="8_quickcast"]
+[ext_resource type="Resource" path="res://data/upgrades/fleet_footed.tres" id="9_fleet_footed"]
+[ext_resource type="Resource" path="res://data/upgrades/heavy_bolts.tres" id="10_heavy_bolts"]
+[ext_resource type="Resource" path="res://data/upgrades/vitality.tres" id="11_vitality"]
+[ext_resource type="Resource" path="res://data/upgrades/piercing_bolts.tres" id="12_piercing_bolts"]
+[ext_resource type="Resource" path="res://data/upgrades/ignite.tres" id="13_ignite"]
+[ext_resource type="Resource" path="res://data/upgrades/venom.tres" id="14_venom"]
+[ext_resource type="Resource" path="res://data/upgrades/bloodthirst.tres" id="15_bloodthirst"]
+[ext_resource type="Resource" path="res://data/upgrades/swift_step.tres" id="16_swift_step"]
+[ext_resource type="Resource" path="res://data/upgrades/arcane_mastery.tres" id="17_arcane_mastery"]
+[ext_resource type="Resource" path="res://data/upgrades/split_bolt.tres" id="18_split_bolt"]
+[ext_resource type="Resource" path="res://data/upgrades/arc_chain.tres" id="19_arc_chain"]
+[ext_resource type="Resource" path="res://data/upgrades/volatile_bolts.tres" id="20_volatile_bolts"]
+[ext_resource type="Resource" path="res://data/upgrades/shockwave_dash.tres" id="21_shockwave_dash"]
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="22_encounter_data"]
+[ext_resource type="Script" path="res://scripts/data/upgrade_data.gd" id="23_upgrade_data"]
+
+[resource]
+script = ExtResource("1_expedition_data")
+display_name = "Goblin Caverns"
+encounters = Array[ExtResource("22_encounter_data")]([ExtResource("2_room_1_goblin_warren"), ExtResource("3_room_2_archer_nest"), ExtResource("4_room_3_brute_den"), ExtResource("5_room_4_war_camp"), ExtResource("6_boss_goblin_king")])
+upgrade_pool = Array[ExtResource("23_upgrade_data")]([ExtResource("7_sharpened_focus"), ExtResource("8_quickcast"), ExtResource("9_fleet_footed"), ExtResource("10_heavy_bolts"), ExtResource("11_vitality"), ExtResource("12_piercing_bolts"), ExtResource("13_ignite"), ExtResource("14_venom"), ExtResource("15_bloodthirst"), ExtResource("16_swift_step"), ExtResource("17_arcane_mastery"), ExtResource("18_split_bolt"), ExtResource("19_arc_chain"), ExtResource("20_volatile_bolts"), ExtResource("21_shockwave_dash")])
+offer_count = 3
+rarity_weights = PackedFloat32Array(60, 30, 12)
+heal_on_clear_fraction = 0.2

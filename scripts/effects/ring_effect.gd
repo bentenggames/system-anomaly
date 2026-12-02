@@ -11,6 +11,16 @@ var width: float = 3.0
 var filled: bool = false
 var fill_alpha: float = 0.35
 var _t: float = 0.0
+## Live instances, used by Fx to cap effect counts.
+static var alive: int = 0
+
+
+func _enter_tree() -> void:
+	alive += 1
+
+
+func _exit_tree() -> void:
+	alive -= 1
 
 
 func _ready() -> void:

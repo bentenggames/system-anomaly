@@ -6,6 +6,8 @@ var fill_color: Color = Color("e0474c")
 var back_color: Color = Color(0, 0, 0, 0.55)
 var border_color: Color = Color("0b0d12")
 var font_size: int = 14
+## Optional tick mark at this ratio (e.g. a boss phase threshold); negative hides it.
+var marker: float = -1.0
 var ratio: float = 1.0:
 	set(value):
 		value = clampf(value, 0.0, 1.0)
@@ -31,6 +33,9 @@ func _draw() -> void:
 		var filled := Rect2(inner.position, Vector2(inner.size.x * ratio, inner.size.y))
 		draw_rect(filled, fill_color)
 		draw_rect(Rect2(filled.position, Vector2(filled.size.x, minf(3.0, filled.size.y))), Color(1, 1, 1, 0.22))
+	if marker >= 0.0:
+		var x := inner.position.x + inner.size.x * marker
+		draw_line(Vector2(x, 0.0), Vector2(x, size.y), Color(1, 1, 1, 0.8), 2.0)
 	draw_rect(rect, border_color, false, 2.0)
 	if text != "":
 		var font := get_theme_default_font()

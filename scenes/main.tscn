@@ -5,9 +5,12 @@
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="3_hud"]
 [ext_resource type="Script" path="res://scripts/ui/menu_overlay.gd" id="4_overlay"]
 [ext_resource type="Script" path="res://scripts/ui/perf_overlay.gd" id="5_perf"]
+[ext_resource type="Script" path="res://scripts/ui/reward_overlay.gd" id="6_reward"]
+[ext_resource type="Resource" path="res://data/expeditions/goblin_caverns.tres" id="7_expedition"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
+expedition = ExtResource("7_expedition")
 encounter_scene = ExtResource("2_encounter")
 
 [node name="EncounterHost" type="Node2D" parent="."]
@@ -18,6 +21,10 @@ script = ExtResource("3_hud")
 [node name="Overlay" type="CanvasLayer" parent="."]
 layer = 10
 script = ExtResource("4_overlay")
+
+[node name="RewardOverlay" type="CanvasLayer" parent="."]
+layer = 10
+script = ExtResource("6_reward")
 
 [node name="PerfOverlay" type="CanvasLayer" parent="."]
 layer = 20

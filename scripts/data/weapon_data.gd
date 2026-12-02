@@ -19,3 +19,15 @@ extends Resource
 @export var knockback: float = 140.0
 @export var projectile_color: Color = Color("b79bff")
 @export var projectile_scene: PackedScene
+
+@export_group("Upgrade mechanics")
+## Offset between spare Split Bolt bolts that converge on a single target.
+@export var spread_degrees: float = 4.0
+@export var max_projectiles: int = 5
+## Chain lightning jumps to the nearest other enemy within this range.
+@export var chain_range: float = 150.0
+@export var chain_damage_ratio: float = 0.6
+@export var burn_duration: float = 3.0
+@export var poison_duration: float = 4.0
+@export var poison_max_stacks: int = 5
+@export var kill_explosion_radius: float = 60.0

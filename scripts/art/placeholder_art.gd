@@ -26,9 +26,25 @@ static func player(hurt: bool = false) -> Texture2D:
 
 
 ## Enemy sprite looking right (flip_h for left). `flash` gives the white hit variant.
+## data.sprite_kind picks the silhouette: goblin, archer, brute or king.
 static func enemy(data: EnemyData, flash: bool = false) -> Texture2D:
-	var key := "enemy:%s:%s:%s:%s" % [data.body_color.to_html(), data.outline_color.to_html(), data.body_radius, flash]
-	return _cached(key, _paint_enemy.bind(data, flash))
+	var key := "enemy:%s:%s:%s:%s:%s" % [data.sprite_kind, data.body_color.to_html(), data.outline_color.to_html(), data.body_radius, flash]
+	var painter: Callable
+	match data.sprite_kind:
+		&"archer":
+			painter = _paint_archer.bind(data, flash)
+		&"brute":
+			painter = _paint_brute.bind(data, flash)
+		&"king":
+			painter = _paint_king.bind(data, flash)
+		_:
+			painter = _paint_enemy.bind(data, flash)
+	return _cached(key, painter)
+
+
+## Enemy projectile pointing along +x: &"arrow" or &"orb".
+static func enemy_projectile(kind: StringName, radius: float) -> Texture2D:
+	return _cached("enemy_projectile:%s:%s" % [kind, radius], _paint_enemy_projectile.bind(kind, radius))
 
 
 static func xp_orb() -> Texture2D:
@@ -82,6 +98,103 @@ static func _paint_enemy(data: EnemyData, flash: bool) -> Painter:
 	p.circle(Vector2.ZERO, r, body)
 	p.circle(Vector2(-2, 0), 2.2, ENEMY_EYES)
 	p.circle(Vector2(6, 0), 2.2, ENEMY_EYES)
+	return p
+
+
+static func _paint_archer(data: EnemyData, flash: bool) -> Painter:
+	var r := data.body_radius
+	var half := ceili(r * 1.7) + 4
+	var p := Painter.new(Vector2i(half * 2, half * 2), Vector2(half, half))
+	var body := Color.WHITE if flash else data.body_color
+	var hood := Color("6b4a2b")
+	p.ellipse(Vector2(0, r * 0.8), Vector2(r, r * 0.4), Color(0, 0, 0, 0.3))
+	# Bow on the facing side, with its string.
+	var bow := PackedVector2Array()
+	for i in 9:
+		var angle := deg_to_rad(-70.0 + 140.0 * i / 8.0)
+		bow.append(Vector2(cos(angle) * (r + 5.0), sin(angle) * (r + 5.0)) + Vector2(2, 0))
+	for i in bow.size() - 1:
+		p.line(bow[i], bow[i + 1], 2.5, Color("8a5a2b"))
+	p.line(bow[0], bow[bow.size() - 1], 1.0, Color("e8dcc0"))
+	p.circle(Vector2.ZERO, r + 1.5, data.outline_color)
+	p.circle(Vector2.ZERO, r, body)
+	# Hood: a pointed cowl over the top of the head.
+	var cowl := PackedVector2Array([Vector2(-r * 1.05, -r * 0.05), Vector2(-r * 0.75, -r * 0.85),
+		Vector2(-r * 0.1, -r * 1.45), Vector2(r * 0.75, -r * 0.85), Vector2(r * 1.05, -r * 0.05), Vector2(0, -r * 0.35)])
+	p.polygon(cowl, hood)
+	for i in cowl.size():
+		p.line(cowl[i], cowl[(i + 1) % cowl.size()], 1.5, data.outline_color)
+	p.circle(Vector2(-1, 1), 2.0, Color("ffd54a"))
+	p.circle(Vector2(5, 1), 2.0, Color("ffd54a"))
+	return p
+
+
+static func _paint_brute(data: EnemyData, flash: bool) -> Painter:
+	var r := data.body_radius
+	var half := ceili(r * 1.45) + 4
+	var p := Painter.new(Vector2i(half * 2, half * 2), Vector2(half, half))
+	var body := Color.WHITE if flash else data.body_color
+	p.ellipse(Vector2(0, r * 0.8), Vector2(r * 1.05, r * 0.42), Color(0, 0, 0, 0.35))
+	for side: float in [-1.0, 1.0]:
+		var ear := PackedVector2Array([Vector2(side * r * 0.55, -r * 0.6), Vector2(side * r * 1.15, -r * 0.85), Vector2(side * r * 0.85, -r * 0.25)])
+		p.polygon(ear, data.body_color.darkened(0.3))
+	p.circle(Vector2.ZERO, r + 2.0, data.outline_color)
+	p.circle(Vector2.ZERO, r, body)
+	# Heavy brow, small angry eyes and tusks.
+	p.polygon(PackedVector2Array([Vector2(-r * 0.75, -r * 0.35), Vector2(r * 0.95, -r * 0.35), Vector2(r * 0.8, -r * 0.05), Vector2(-r * 0.6, -r * 0.05)]), data.outline_color)
+	p.circle(Vector2(-2, 1), 2.4, ENEMY_EYES)
+	p.circle(Vector2(8, 1), 2.4, ENEMY_EYES)
+	for x: float in [-3.0, 9.0]:
+		p.polygon(PackedVector2Array([Vector2(x - 3, r * 0.55), Vector2(x, r * 0.15), Vector2(x + 3, r * 0.55)]), Color("f2ead8"))
+	return p
+
+
+static func _paint_king(data: EnemyData, flash: bool) -> Painter:
+	var r := data.body_radius
+	var half := ceili(r * 1.6) + 4
+	var p := Painter.new(Vector2i(half * 2, half * 2), Vector2(half, half + 4))
+	var body := Color.WHITE if flash else data.body_color
+	var gold := Color("ffcf4a")
+	p.ellipse(Vector2(0, r * 0.85), Vector2(r * 1.1, r * 0.42), Color(0, 0, 0, 0.35))
+	# Royal cape behind the body.
+	p.ellipse(Vector2(0, r * 0.25), Vector2(r * 1.25, r * 0.95), data.outline_color)
+	p.ellipse(Vector2(0, r * 0.25), Vector2(r * 1.18, r * 0.88), Color("8a1f2b"))
+	for side: float in [-1.0, 1.0]:
+		var ear := PackedVector2Array([Vector2(side * r * 0.5, -r * 0.45), Vector2(side * r * 1.4, -r * 0.8), Vector2(side * r * 0.85, -r * 0.05)])
+		p.polygon(ear, data.body_color.darkened(0.25))
+	p.circle(Vector2.ZERO, r + 2.0, data.outline_color)
+	p.circle(Vector2.ZERO, r, body)
+	# Crown with three points and gems.
+	var crown := PackedVector2Array([Vector2(-r * 0.62, -r * 0.55), Vector2(-r * 0.66, -r * 1.2), Vector2(-r * 0.3, -r * 0.85),
+		Vector2(0, -r * 1.35), Vector2(r * 0.3, -r * 0.85), Vector2(r * 0.66, -r * 1.2), Vector2(r * 0.62, -r * 0.55)])
+	p.polygon(crown, gold)
+	for i in crown.size():
+		p.line(crown[i], crown[(i + 1) % crown.size()], 1.5, data.outline_color)
+	p.circle(Vector2(0, -r * 0.75), 2.5, Color("ff4d6d"))
+	p.circle(Vector2(-r * 0.4, -r * 0.68), 2.0, Color("59d0ff"))
+	p.circle(Vector2(r * 0.4, -r * 0.68), 2.0, Color("59d0ff"))
+	p.circle(Vector2(-3, 2), 3.2, gold)
+	p.circle(Vector2(9, 2), 3.2, gold)
+	p.circle(Vector2(-2, 2), 1.5, Color("b3261e"))
+	p.circle(Vector2(10, 2), 1.5, Color("b3261e"))
+	return p
+
+
+static func _paint_enemy_projectile(kind: StringName, radius: float) -> Painter:
+	if kind == &"orb":
+		var half_orb := ceili(radius + 5.0)
+		var o := Painter.new(Vector2i(half_orb * 2, half_orb * 2), Vector2(half_orb, half_orb))
+		o.circle(Vector2.ZERO, radius + 3.0, Color("ff4fa3", 0.4))
+		o.circle(Vector2.ZERO, radius, Color("ff4fa3"))
+		o.circle(Vector2.ZERO, radius * 0.45, Color("ffe0f0"))
+		return o
+	# Arrow with an orange glow so it reads on the dark floor.
+	var p := Painter.new(Vector2i(36, 14), Vector2(22, 7))
+	p.line(Vector2(-16, 0), Vector2(10, 0), 5.0, Color("ff8a3d", 0.35))
+	p.line(Vector2(-14, 0), Vector2(4, 0), 2.0, Color("c9a06a"))
+	p.polygon(PackedVector2Array([Vector2(3, -4), Vector2(11, 0), Vector2(3, 4)]), Color("ff5a3d"))
+	p.line(Vector2(-15, -3), Vector2(-11, 0), 1.5, Color("f2ead8"))
+	p.line(Vector2(-15, 3), Vector2(-11, 0), 1.5, Color("f2ead8"))
 	return p
 
 

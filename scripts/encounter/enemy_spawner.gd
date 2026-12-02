@@ -37,7 +37,10 @@ func current_max_alive(elapsed: float) -> int:
 
 
 ## Returns how many enemies to spawn this step. `alive` includes spawning enemies.
+## Rooms without a spawn table (boss rooms) never spawn on a timer.
 func update(delta: float, elapsed: float, alive: int) -> int:
+	if data.spawn_table.is_empty():
+		return 0
 	var room := maxi(current_max_alive(elapsed) - alive, 0)
 	if not _initial_done:
 		_initial_done = true
@@ -53,10 +56,26 @@ func update(delta: float, elapsed: float, alive: int) -> int:
 	return mini(current_batch_size(elapsed), room)
 
 
-func pick_enemy_type() -> EnemyData:
-	if data.enemy_types.is_empty():
+## Weighted pick among spawn-table entries that are unlocked at `elapsed` and below
+## their own alive cap (alive_by_id: enemy id -> count). Null if none qualify.
+func pick_enemy_type(elapsed: float = 0.0, alive_by_id: Dictionary = {}) -> EnemyData:
+	var options: Array[SpawnEntry] = []
+	var total := 0.0
+	for entry in data.spawn_table:
+		if entry.enemy == null or entry.weight <= 0.0 or elapsed < entry.unlock_time:
+			continue
+		if entry.max_alive > 0 and int(alive_by_id.get(entry.enemy.id, 0)) >= entry.max_alive:
+			continue
+		options.append(entry)
+		total += entry.weight
+	if options.is_empty():
 		return null
-	return data.enemy_types[rng.randi_range(0, data.enemy_types.size() - 1)]
+	var roll := rng.randf() * total
+	for entry in options:
+		roll -= entry.weight
+		if roll <= 0.0:
+			return entry.enemy
+	return options[options.size() - 1].enemy
 
 
 ## Random point inside the arena (minus margin) at least min_spawn_distance from `avoid`.

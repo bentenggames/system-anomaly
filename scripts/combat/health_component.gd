@@ -18,6 +18,14 @@ func setup(maximum: float) -> void:
 	health_changed.emit(current, max_health)
 
 
+## Changes the maximum and sets current health (clamped). Used when upgrades or
+## carried-over expedition health are applied. Does not revive the dead.
+func configure(maximum: float, current_value: float) -> void:
+	max_health = maxf(maximum, 1.0)
+	current = clampf(current_value, 0.0, max_health)
+	health_changed.emit(current, max_health)
+
+
 ## Returns the amount actually removed (never more than the remaining health).
 func take_damage(amount: float) -> float:
 	if _dead or amount <= 0.0:
