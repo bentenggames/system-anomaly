@@ -25,7 +25,7 @@ func show_map(run: RunState) -> void:
 	_run = run
 	view.run = run
 	view.hovered = -1
-	_header.text = "%s  ·  RANK %s  ·  NEXT: FLOOR %d / %d" % [run.expedition.display_name.to_upper(), run.expedition.rank,
+	_header.text = "%s  ·  RANK %s\nNEXT: FLOOR %d / %d" % [run.expedition.display_name.to_upper(), run.expedition.rank,
 		mini(run.visited.size() + 1, run.floor_count()), run.floor_count()]
 	_status.text = "HP %d / %d     Gold %d     XP %d\nUpgrades: %s" % [ceili(run.current_health()), roundi(run.max_health()),
 		run.gold, run.xp, run.upgrade_summary()]

@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 // Browser performance soak for the Web export.
 //
-// Serves a Web build, starts the game with the debug flags --autostart and
+// Serves a Web build, starts a fight with the debug flags --room=N and
 // --invulnerable injected into the page config (the published page is unchanged),
 // walks the player in a square for a full encounter, and reports the frame rate the
 // page actually achieved (requestAnimationFrame rate, which Godot's main loop follows).
 //
 //   node tools/web_perf.cjs [build/web] [seconds=60]
+//   ROOM=4 node tools/web_perf.cjs       # combat pool entry (default 4, War Camp);
+//                                        # a number past the pool is the boss
 //   DPR=2 node tools/web_perf.cjs        # emulate a HiDPI (Retina) screen
+//   (builds before Milestone 3 ignore --room and start room 1)
 //
 // Headless Chromium renders WebGL in software (SwiftShader), so absolute FPS is far
 // below a real GPU. Use it to compare builds and to spot slow-downs over time.
@@ -20,6 +23,7 @@ const { chromium } = require("playwright");
 const webDir = path.resolve(process.argv[2] || "build/web");
 const seconds = Number(process.argv[3] || 60);
 const dpr = Number(process.env.DPR || 1);
+const room = Number(process.env.ROOM || 4);
 const MIME = { ".html": "text/html", ".js": "application/javascript", ".wasm": "application/wasm", ".png": "image/png" };
 
 const server = http.createServer((req, res) => {
@@ -31,7 +35,7 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
   if (file.endsWith("index.html")) {
-    const html = fs.readFileSync(file, "utf8").replace('"args":[]', '"args":["--","--autostart","--invulnerable"]');
+    const html = fs.readFileSync(file, "utf8").replace('"args":[]', `"args":["--","--autostart","--room=${room}","--invulnerable"]`);
     return res.end(html);
   }
   fs.createReadStream(file).pipe(res);
@@ -74,7 +78,7 @@ server.listen(0, "127.0.0.1", async () => {
     for (let i = 1; i < inWin.length; i++) worst = Math.max(worst, inWin[i] - inWin[i - 1]);
     windows.push({ from: w, fps: inWin.length / 5, worst });
   }
-  console.log(`build=${webDir} dpr=${dpr} seconds=${seconds}`);
+  console.log(`build=${webDir} room=${room} dpr=${dpr} seconds=${seconds}`);
   for (const w of windows) console.log(`  t=${String(w.from).padStart(2)}-${w.from + 5}s  fps=${w.fps.toFixed(1).padStart(5)}  worst_frame=${w.worst.toFixed(0)}ms`);
   const avg = (ws) => ws.reduce((a, w) => a + w.fps, 0) / ws.length;
   console.log(`SUMMARY early_fps=${avg(windows.slice(0, 2)).toFixed(1)} late_fps=${avg(windows.slice(-2)).toFixed(1)} errors=${errors.length}`);

@@ -102,3 +102,31 @@ func test_reward_keys_ignored_during_combat() -> void:
 	await physics_frames(2)
 	check_eq(main.screen, GameFlow.Screen.PLAYING, "number keys do nothing while fighting")
 	check_eq(main.run.picks.size(), 0, "no upgrade taken")
+
+
+## Spawns, enemy variation and boss rolls come from the map node's seed, so the same
+## expedition seed replays the same fight (needed to restart an encounter from its
+## entry checkpoint later, and makes bot measurements repeatable).
+func test_fights_are_seeded_by_their_map_node() -> void:
+	var snapshots: Array[String] = []
+	for attempt in 2:
+		var main := FlowDriver.make_main(self)
+		main.enter_dungeon(0, 2468)
+		var first: int = main.run.available_nodes()[0]
+		main.select_node(first)
+		check_eq(main.encounter.context.seed, main.run.map.node(first).node_seed, "fight seeded by node %d" % first)
+		main.encounter.player.debug_invulnerable = true
+		await simulate(6.0)
+		var positions: PackedStringArray = []
+		for node in tree.get_nodes_in_group(&"enemies"):
+			var enemy := node as Enemy
+			if main.encounter.is_ancestor_of(enemy):
+				positions.append("%s#%d" % [enemy.data.id, enemy.spawn_index])
+		positions.sort()
+		# Exact positions can differ by a pixel (physics ordering), so compare what the
+		# seed decides: which enemies spawned, in what order, and the spawner's RNG state.
+		snapshots.append("rng=%d spawned=%s" % [main.encounter.spawner.rng.state, ",".join(positions)])
+		main.queue_free()
+		await physics_frames(2)
+	check(snapshots[0].length() > 20, "fight produced enemies")
+	check_eq(snapshots[1], snapshots[0], "same seed, same fight")

@@ -37,6 +37,10 @@ const EXPLOSION_KNOCKBACK := 120.0
 
 ## Expedition state (upgrades, carried health). Set before adding to the tree; optional.
 var run_state: RunState
+## Seed for spawns, enemy variation and boss pattern rolls. 0 = data.random_seed,
+## or a random seed if that is 0 too. GameFlow passes the map node's seed, so the
+## same expedition seed replays the same fights.
+var seed_override: int = 0
 var player: Player
 var boss: Enemy
 var spawner: EnemySpawner
@@ -53,7 +57,7 @@ var _fx_rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	var run_seed := data.random_seed if data.random_seed != 0 else randi()
+	var run_seed := seed_override if seed_override != 0 else (data.random_seed if data.random_seed != 0 else randi())
 	spawner = EnemySpawner.new(data, run_seed)
 	_fx_rng.seed = run_seed + 1
 	arena.build(data.arena_size)

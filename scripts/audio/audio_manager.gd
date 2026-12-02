@@ -80,6 +80,14 @@ func _process(_delta: float) -> void:
 
 ## Plays a sound unless its voice limit or retrigger interval says otherwise.
 ## Returns true if it played.
+## Silences every sound effect and forgets retrigger times (music keeps playing).
+func stop_all_sfx() -> void:
+	for pool: Array in _pools.values():
+		for player: AudioStreamPlayer in pool:
+			player.stop()
+	_last_played.clear()
+
+
 func play(key: StringName, pitch: float = 1.0) -> bool:
 	if not _pools.has(key):
 		return false

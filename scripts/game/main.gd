@@ -175,6 +175,7 @@ func _start_fight() -> void:
 	encounter = encounter_scene.instantiate() as Encounter
 	encounter.data = run.current_encounter()
 	encounter.run_state = run
+	encounter.seed_override = run.current().node_seed
 	encounter_host.add_child(encounter)
 	encounter.finished.connect(_on_encounter_finished)
 	_damage_this_fight = 0.0
@@ -279,12 +280,15 @@ func _show_node(mode: StringName, body_override: String = "") -> void:
 		&"merchant":
 			title = "MERCHANT"
 			accent = Color("6be08a")
-			body = "\"Shiny things for shiny coins, adventurer.\""
+			body = "\"Shiny things for shiny coins, adventurer.\"\n"
 			var stock := RunRules.merchant_stock(run)
 			for i in stock.size():
 				var item: Dictionary = stock[i]
 				var upgrade: UpgradeData = item["upgrade"]
 				var label: String
+				if upgrade != null and not item["sold"]:
+					var level := run.stacks_of(upgrade.id)
+					body += "\n%s%s: %s" % [upgrade.display_name, " (level %d → %d)" % [level, level + 1] if level > 0 else "", upgrade.description]
 				if upgrade != null:
 					label = "%s (%s) — %d gold%s" % [upgrade.display_name, UpgradeData.rarity_name(upgrade.rarity), item["price"], "  [sold]" if item["sold"] else ""]
 				else:

@@ -10,6 +10,7 @@ extends SceneTree
 ##   Room decisions: merchant buys healing when hurt, else the best affordable upgrade;
 ##   rest heals below 60% health, else trains; exits are taken below 35% health;
 ##   events pick a random option; upgrade rewards are picked at random.
+##   Reports upgrade pairs (combinations) owned together in 4+ runs, best and worst.
 ##
 ## Upgrade balance report (each upgrade alone vs. a no-upgrade baseline, same seeds):
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --eval-upgrades [--seeds=4] [--max]
@@ -24,6 +25,7 @@ extends SceneTree
 const THREAT_RADIUS := 230.0
 const WALL_MARGIN := 170.0
 const MAX_RUN_SECONDS := 900.0
+const PAIR_MIN_RUNS := 4
 
 var _runs := 10
 var _mode := "kite"
@@ -281,9 +283,12 @@ func _report(runs: Array[Dictionary]) -> void:
 	var boss_wins := 0
 	var duration := 0.0
 	var hp_before_boss: Array[float] = []
+	var boss_times: Array[float] = []
+	var stacks_at_boss: Array[float] = []
 	var dmg := {MapNode.Type.COMBAT: [], MapNode.Type.ELITE: [], MapNode.Type.BOSS: []}
 	var by_elites := {}
 	var by_upgrade := {}
+	var by_pair := {}
 	var rest_count := 0
 	var rest_heal := 0.0
 	var trains := 0
@@ -295,8 +300,13 @@ func _report(runs: Array[Dictionary]) -> void:
 		if r["hp_before_boss"] >= 0.0:
 			reached_boss += 1
 			hp_before_boss.append(r["hp_before_boss"])
+			var total_stacks := 0
+			for id: StringName in r["stacks"]:
+				total_stacks += r["stacks"][id]
+			stacks_at_boss.append(total_stacks)
 			if r["outcome"] == "victory":
 				boss_wins += 1
+				boss_times.append(r["boss_time"])
 		for entry: Dictionary in r["fight_log"]:
 			if dmg.has(entry["type"]):
 				dmg[entry["type"]].append(entry["damage_taken"])
@@ -312,6 +322,15 @@ func _report(runs: Array[Dictionary]) -> void:
 			by_upgrade[id][0] += 1
 			by_upgrade[id][1] += r["stacks"][id]
 			by_upgrade[id][2] += 1 if r["outcome"] == "victory" else 0
+		var owned: Array = r["stacks"].keys()
+		owned.sort()
+		for i in owned.size():
+			for j in range(i + 1, owned.size()):
+				var key := "%s + %s" % [owned[i], owned[j]]
+				if not by_pair.has(key):
+					by_pair[key] = [0, 0]
+				by_pair[key][0] += 1
+				by_pair[key][1] += 1 if r["outcome"] == "victory" else 0
 		rest_count += r["rests"] - r["trains"]
 		rest_heal += r["rest_heal"]
 		trains += r["trains"]
@@ -328,7 +347,8 @@ func _report(runs: Array[Dictionary]) -> void:
 	print("== OUTCOMES: victory %d  extracted %d  defeat %d  (of %d)" % [count["victory"], count["extracted"], count["defeat"], runs.size()])
 	print("   boss reached %d, boss completion %d/%d   avg expedition %.1f min (fights + %.0fs per map choice + %.0fs per panel)" % [
 		reached_boss, boss_wins, reached_boss, duration / 60.0, MAP_SECONDS_PER_CHOICE, PANEL_SECONDS])
-	print("   avg health before boss %.0f" % avg.call(hp_before_boss))
+	print("   avg health before boss %.0f   avg upgrade levels at the boss %.1f   avg boss fight %.0f s (won fights)" % [
+		avg.call(hp_before_boss), avg.call(stacks_at_boss), avg.call(boss_times)])
 	print("== DAMAGE PER ENCOUNTER: fight %.1f  elite %.1f  boss %.1f" % [avg.call(dmg[MapNode.Type.COMBAT]), avg.call(dmg[MapNode.Type.ELITE]), avg.call(dmg[MapNode.Type.BOSS])])
 	print("== ROUTES BY ELITES TAKEN (runs / victories / deaths):")
 	for e in by_elites.keys():
@@ -341,6 +361,20 @@ func _report(runs: Array[Dictionary]) -> void:
 	for id: StringName in ids:
 		var row: Array = by_upgrade[id]
 		print("   %-16s %3d  %3d  %3.0f%%" % [id, row[0], row[1], 100.0 * row[2] / maxf(row[0], 1.0)])
+	# Combinations: pairs owned together in at least PAIR_MIN_RUNS runs, best and worst.
+	var pairs: Array = by_pair.keys().filter(func(k: String) -> bool: return by_pair[k][0] >= PAIR_MIN_RUNS)
+	pairs.sort_custom(func(a: String, b: String) -> bool:
+		var ra: float = float(by_pair[a][1]) / by_pair[a][0]
+		var rb: float = float(by_pair[b][1]) / by_pair[b][0]
+		return ra > rb if ra != rb else by_pair[a][0] > by_pair[b][0])
+	print("== UPGRADE PAIRS owned together in %d+ runs (runs / victory rate), best and worst:" % PAIR_MIN_RUNS)
+	var shown: Array = pairs.slice(0, 6)
+	for key: String in pairs.slice(maxi(pairs.size() - 6, 6)):
+		shown.append(key)
+	for key: String in shown:
+		print("   %-34s %3d  %3.0f%%" % [key, by_pair[key][0], 100.0 * by_pair[key][1] / by_pair[key][0]])
+	if pairs.is_empty():
+		print("   (no pair reached %d runs; play more runs)" % PAIR_MIN_RUNS)
 
 
 func _steer(encounter: Encounter, player: Player) -> void:

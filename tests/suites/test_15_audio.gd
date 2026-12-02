@@ -39,6 +39,7 @@ func test_settings_slider_changes_volume_and_saves() -> void:
 
 func test_retrigger_interval_and_voice_limit() -> void:
 	var audio := _audio()
+	audio.stop_all_sfx()  # earlier suites may have just played these sounds
 	check(audio.play(&"boss_slam"), "first play")
 	check(not audio.play(&"boss_slam"), "immediate retrigger is dropped")
 	var played := 0

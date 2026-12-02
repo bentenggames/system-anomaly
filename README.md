@@ -4,10 +4,12 @@ An original single-player, top-down 2D fantasy action RPG with survivors-style c
 branching roguelite expeditions and a persistent adventurer. Built with **Godot 4.7.2**
 and typed GDScript. Design source of truth: [`CLAUDE.md`](CLAUDE.md).
 
-**Current status: Milestone 2 in progress on `claude/milestone-2` (playable).**
-A short expedition with four rooms (goblins, archers, brutes, mixed), a choice of
-3 temporary upgrades after each room (15 upgrades), and the two-phase Goblin King boss.
-`main` holds Milestone 1. Progress is not saved yet (by design). See [`DEVLOG.md`](DEVLOG.md).
+**Current status: Milestone 3 in progress on `claude/milestone-3` (playable, awaiting playtest).**
+Start in the town of Emberwatch, enter Goblin Caverns (rank F) and climb a seeded,
+branching map: fights, elite fights, treasure, mystery events, a merchant, rest stops
+and exit tunnels, then the two-phase Goblin King. Rewards are banked in town when an
+expedition ends (win, extraction or death). Procedural sound effects and music.
+`main` holds Milestones 1 and 2. See [`DEVLOG.md`](DEVLOG.md).
 
 ## Play in your browser
 
@@ -15,8 +17,8 @@ A short expedition with four rooms (goblins, archers, brutes, mixed), a choice o
 
 **Development builds:** every `claude/**` branch is published at
 `https://bentenggames.github.io/system-anomaly/branches/<branch-name>/`, with `/` in
-the branch name replaced by `-`. For example, `claude/milestone-2` is at
-https://bentenggames.github.io/system-anomaly/branches/claude-milestone-2/
+the branch name replaced by `-`. For example, `claude/milestone-3` is at
+https://bentenggames.github.io/system-anomaly/branches/claude-milestone-3/
 
 Every push to `main` or a `claude/**` branch runs the *Test and publish web build*
 workflow. It runs the test suite, exports the Web build and publishes it to the
@@ -33,9 +35,10 @@ branch you are playing.
 3. After about a minute, open the URL above.
 
 **Browser notes:** use a desktop browser with WebGL 2 (Chrome, Edge or Firefox
-recommended). Click the game once so it has keyboard focus. The first load downloads
-the ~40 MB engine; later loads come from the browser cache. The game pauses itself
-when the tab loses focus.
+recommended). Click the game once so it has keyboard focus. Browsers only allow sound
+after a click or key press, so audio starts then. The first load downloads the ~40 MB
+engine; later loads come from the browser cache. The game pauses itself when the tab
+loses focus during a fight.
 
 ## Controls
 
@@ -44,28 +47,58 @@ when the tab loses focus.
 | Move | WASD or arrow keys (diagonals are normalized) |
 | Dash (short invulnerability, 3 s cooldown) | Space |
 | Arcane Burst (area blast at the mouse, 8 s cooldown) | Q, aim with the mouse |
-| Pause / resume | Esc or P (use P if Esc exits browser fullscreen) |
-| Restart | R (from the pause or result screen) |
-| Start | Click or any key on the start screen |
-| Choose an upgrade (reward screen) | 1, 2, 3 or click a card |
+| Pause / resume a fight | Esc or P (use P if Esc exits browser fullscreen) |
+| Town: enter Goblin Caverns | Enter, or click the button |
+| Map: pick a highlighted room | 1–4 (left to right) or click it; hover for a preview |
+| Room choices, reward cards, result screens | 1–5 or click |
 | Performance overlay (FPS, draw calls) | F3 |
 
 Magic Bolt fires automatically at the nearest enemy within range. WASD uses physical
-key positions, so it also works on AZERTY and similar layouts.
+key positions, so it also works on AZERTY and similar layouts. The pause menu can
+abandon the expedition (this counts as a defeat).
 
-## How to play and what to look for
+## How to play
 
-Survive for 60 seconds. Cave goblins spawn behind a red warning ring (harmless while
-it is shown), chase you and hurt on contact. Kill them with Magic Bolt and Arcane
-Burst, then walk over the gold XP diamonds. Surviving the timer wins; reaching 0 HP
-loses. Either way you get a summary and can restart instantly.
+1. **Town (Emberwatch).** Enter a dungeon. Other tabs: character (banked XP and gold),
+   inventory (placeholder), expedition history and settings (master, music and sound
+   volume). Ranks E–S are sealed placeholders for later dungeons.
+2. **Map.** Each route climbs 6 floors, then the Goblin King. Only rooms connected to
+   your current room can be chosen. Every route reaches the boss and contains at least
+   3 fights. Hover a room to preview it.
+
+   | Room | What happens |
+   |---|---|
+   | Fight (X) | 45–60 s survival fight, then pick 1 of 3 upgrades. +14–22 gold, heals 10% |
+   | Elite (horned) | Harder fight with a Goblin Captain or a brute pack. Rarer upgrade choices, +38–50 gold |
+   | Treasure (chest) | +25–40 gold and a random upgrade |
+   | Mystery (?) | A short event with a choice: gamble, pay, pray or walk away |
+   | Merchant ($) | Buy upgrades (35/55/85 gold by rarity) or a healing draught (30 gold, +30%) |
+   | Rest (tent) | Heal 35%, or train: improve one upgrade by a level |
+   | Exit (^) | Leave with everything, or press on |
+   | Boss (crown) | The Goblin King: telegraphed charge, volley, slam and summons; enraged at 50% |
+
+3. **Ending an expedition.** Beating the boss or leaving through an exit banks 100% of
+   the XP and gold you carry. Dying banks 25% of the XP and none of the gold. Upgrades
+   always reset. Banked XP and gold do nothing yet: levels, equipment and the town shop
+   arrive in Milestone 4.
+
+**Saves.** The game saves banked XP and gold, expedition history, statistics and
+settings when an expedition ends or a setting changes (desktop: Godot's
+`user://system_anomaly_save.json`, with a `.bak` backup; browser: the same file in the
+site's IndexedDB storage, which clearing site data erases). The stable and development
+builds share one browser save because they are on the same site. An
+expedition in progress is **not** saved yet: closing the game mid-expedition discards
+that expedition and banks nothing. Resuming expeditions is planned for Milestone 4.
+If the save file is damaged the game loads the backup, or says so and waits for you to
+choose a fresh save; it never silently overwrites it.
 
 Playtest feedback that helps most:
 
-- **Movement and dash:** responsive or floaty? Is the dash distance and cooldown right?
-- **Combat:** does Magic Bolt feel satisfying? Is Arcane Burst's radius, damage and cooldown worth aiming?
-- **Difficulty curve:** when did you first feel pressure? Too easy, too hard, too flat?
-- **Readability:** can you always tell where enemies will appear, where you are in a crowd, and what is on cooldown?
+- **Routes:** do the choices feel meaningful? Are elites, rests, merchants and exits worth it?
+- **Pacing:** how long did an expedition take? Too short, too long?
+- **Difficulty:** where did you first feel pressure? Was the boss fair?
+- **Sound:** too loud, too repetitive, annoying? Any sound you missed?
+- **Readability:** can you always tell what's coming, where you are, and what's on cooldown?
 - **Anything confusing or broken.**
 
 ## Run locally (optional)
@@ -103,10 +136,10 @@ godot --headless --path . --fixed-fps 60 -s res://tests/test_runner.gd
 godot --headless --path . --fixed-fps 60 -s res://tests/test_runner.gd -- --filter=dash
 ```
 
-Rough difficulty estimate from a heuristic bot that plays full encounters (not a substitute for human playtesting):
+Expedition metrics from a heuristic bot that plays whole expeditions through the real game flow (outcomes, boss completion, duration estimate, health before the boss, damage per encounter type, elite risk/reward, rest/merchant/exit use, upgrade and upgrade-pair win rates). It is not a substitute for human playtesting. Route policies: `random`, `greedy` (elites, treasure, events first) and `safe` (avoid elites, rest when hurt):
 
 ```bash
-godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=8
+godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=40 --route=random
 ```
 
 Upgrade balance report (each upgrade alone vs. a baseline, same seeds; add `--max` for max stacks):
@@ -115,7 +148,7 @@ Upgrade balance report (each upgrade alone vs. a baseline, same seeds; add `--ma
 godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --eval-upgrades --seeds=4
 ```
 
-Boss only, with the starter build (`--room=5`); `--mode=idle` stands still:
+Boss only, with the starter build (`--room=5`, one past the 4 regular fights); `--mode=idle` stands still:
 
 ```bash
 godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=8 --room=5
@@ -129,7 +162,7 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 --resolutio
 
 Add `--stress` for 150 mixed enemies and an effect-heavy build.
 
-Frame rate of the exported Web build in headless Chromium over a full encounter (software rendering, so compare builds rather than reading absolute FPS):
+Frame rate of the exported Web build in headless Chromium over a full encounter (software rendering, so compare builds rather than reading absolute FPS). `ROOM=4` (default) is War Camp, `ROOM=5` the boss:
 
 ```bash
 node tools/web_perf.cjs build/web 60
@@ -157,8 +190,11 @@ inspector or edit the `.tres` text directly. No code changes are needed.
 | `data/player/player_default.tres` | HP 100, speed 200 px/s, acceleration, dash (900 px/s for 0.14 s, 0.25 s i-frames, 3 s cooldown), 0.6 s post-hit invulnerability, pickup radius |
 | `data/weapons/magic_bolt.tres` | damage 10, 0.8 s interval, 420 px range, projectile speed, pierce, knockback |
 | `data/abilities/arcane_burst.tres` | damage 40, radius 90, 8 s cooldown, 320 px cast range |
-| `data/enemies/chaser.tres` | HP 20, speed 95 (±10%), contact damage 10, 0.7 s spawn telegraph, XP 2 |
-| `data/encounters/trial_arena.tres` | 60 s, 1600×1000 arena, spawn ramp (interval 1.5→0.6 s, batch 1→3, max alive 8→40), min spawn distance 380 px, seed |
+| `data/enemies/*.tres` | goblin (chaser), archer, brute, Goblin Captain (elite), Goblin King: health, speed, damage, behaviour timings |
+| `data/encounters/*.tres` | 4 fights, 2 elite fights, the boss room: duration, arena size, spawn ramp and tables |
+| `data/upgrades/*.tres` | 15 temporary upgrades: rarity, stack cap, stat modifiers |
+| `data/events/*.tres` | 5 mystery events: options, costs, chances, outcomes |
+| `data/expeditions/goblin_caverns.tres` | map shape and room weights (`MapConfig`), fight pools by floor, rarity weights, gold ranges, 10% post-fight heal, 35% rest heal, merchant prices |
 
 All stat maths goes through `StatSheet`: `(base + flat) × (1 + percent)`, then clamped.
 Attack speed is a rate multiplier (interval = base interval ÷ attack speed). Ability
@@ -170,21 +206,29 @@ cooldowns are separate durations.
 project.godot, export_presets.cfg   Godot project and Web export preset
 scenes/        main, encounter, arena, player, enemies, projectiles, pickups
 scripts/
-  game/        GameFlow: ready / playing / paused / result screens, restart
+  game/        GameFlow: town / map / fight / reward / room / settlement screens and input
+  map/         MapNode, DungeonMap, MapGenerator (seeded, versioned)
+  run/         RunState (one expedition), RunRules (rooms, events, merchant, rest),
+               Settlement (banks rewards once per run), UpgradeSystem
+  persistence/ SaveData (versioned, validated), SaveService (temp file + backup)
+  audio/       AudioManager (autoload "Audio": buses, voice limits), SfxSynth, MusicBuilder
   encounter/   Encounter (timer, score, single win/lose), EnemySpawner (pure, seeded)
   player/      Player (movement, dash, damage intake), ShakeCamera
   combat/      StatSheet, Cooldown, HealthComponent, Targeting, AutoWeapon,
                Projectile, AreaBlastAbility, TargetingReticle
-  enemies/     Enemy state machine (spawning, active, dead), SpawnTelegraph
+  enemies/     Enemy state machine, controllers (chaser, archer, brute, Goblin King),
+               telegraphs, status effects
   pickups/     XpOrb
-  effects/     Fx helpers, RingEffect, FloatingText (damage numbers)
+  effects/     Fx helpers, RingEffect, LineEffect, FloatingText (damage numbers)
   arena/       Arena walls and baked floor texture
   art/         PlaceholderArt: sprites rasterized once and cached (keeps draw calls low)
-  ui/          Hud, MenuOverlay, MeterBar, CooldownSlot, PerfOverlay (F3)
-  data/        Resource classes: PlayerData, WeaponData, ActiveAbilityData, EnemyData, EncounterData
+  ui/          TownScreen, MapScreen/MapView, ChoicePanel, RewardOverlay, Hud,
+               MenuOverlay, MeterBar, CooldownSlot, PerfOverlay (F3)
+  data/        Resource classes (player, weapon, ability, enemy, encounter, upgrade,
+               event, expedition, map config)
   core/        NodeUtils
 data/          .tres tuning files
-tests/         headless test runner, suites, combat sandbox
+tests/         headless test runner, suites, flow driver, combat sandbox
 tools/         run_checks.sh, Godot installer, bot playtest, perf probe, web perf soak,
                screenshot capture, web smoke test
 .github/workflows/web.yml   CI: test, export, publish to gh-pages
@@ -195,10 +239,16 @@ tools/         run_checks.sh, Godot installer, bot playtest, perf probe, web per
 - Single-threaded Web build, so it works on any static host (including GitHub Pages)
   without special headers. Threads are not needed at the current scale.
 - Large first download (~40 MB of engine WebAssembly). It is cached afterwards.
-- No audio yet; none is implemented.
+- Sound starts after the first click or key press (browser autoplay rules).
 - Keyboard and mouse only. Touch and mobile browsers are not supported.
 - Requires WebGL 2. Safari has not been tested.
 - Browser shortcuts can take precedence: Esc leaves fullscreen first, so use P to pause in fullscreen.
 
-All code and placeholder visuals are original and drawn with Godot primitives; no
-external assets are used.
+## Credits and licences
+
+All code, placeholder visuals, sound effects and music are original to this project.
+Visuals are drawn with Godot primitives. Every sound effect (`scripts/audio/sfx_synth.gd`)
+and the music loop (`scripts/audio/music_builder.gd`) is synthesized in code when the
+game starts; there are no audio files and no third-party assets. The only third-party
+software is the Godot Engine (MIT licence), which is downloaded by
+`tools/install_godot.py` and not stored in this repository.
