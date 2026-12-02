@@ -60,4 +60,10 @@
 - **Commands change the real dev-build save:** `/reset confirm` starts over. The stable build's save is a separate file and is never touched.
 
 ## 5. Deployment status
-- **Verification:** pending. CI on the commit that adds this report replaces the run for `29489d2` (same game code); the result is recorded in the next commit.
+- **Verified:**
+  - CI ("Test and publish web build") passed on `29489d2` (the game code) and on `1994975` (this report, documentation only).
+  - The `gh-pages` folder `branches/claude-milestone-4/` holds `index.pck` stamped `1994975`.
+  - The browser smoke test passed on exactly those files: town, map, fight, pause, reload and resume, and the console `/win` ("Dev console: /win -> Fight won.").
+  - The container cannot open `github.io` itself, so verification uses the files GitHub Pages serves.
+- **Later commits** that only record this are documentation only; the game code is identical to `29489d2`.
+- **Human-playtested:** no.
