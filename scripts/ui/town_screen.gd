@@ -1,22 +1,32 @@
 class_name TownScreen
 extends CanvasLayer
-## Town hub: dungeon selection (by rank), character and inventory placeholders,
-## expedition history and audio settings. Presentational; GameFlow does the work.
+## Town hub: dungeon selection (by rank), the character sheet, equipment, the shop,
+## expedition history and audio settings. Presentational: it reads the save and
+## emits requests; GameFlow changes and saves the character. Stats shown here come
+## from PlayerStats, the same calculation the game uses.
 
 signal enter_dungeon_requested(index: int)
 signal settings_changed(settings: Dictionary)
 signal new_save_requested
+signal buy_requested(item_id: StringName)
+signal equip_requested(item_id: StringName)
 
 const RANKS := ["F", "E", "D", "C", "B", "A", "S"]
 const MUTED := Color(0.72, 0.75, 0.82)
 const ACCENT := Color("8e6cff")
+const GOLD := Color("ffcf4a")
 
 var _content: VBoxContainer
 var _message: Label
 var _save: SaveData
+var _config: CharacterConfig
 var _dungeons: Array[ExpeditionData] = []
 var _tab: String = "dungeons"
+var _blocked: bool = false
+var _summary: Label
 var sliders: Dictionary = {}
+## Shop and equipment buttons by item id (for tests and the screenshot tool).
+var item_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -26,9 +36,10 @@ func _ready() -> void:
 	visible = false
 
 
-func show_town(save: SaveData, dungeons: Array[ExpeditionData], message: String = "") -> void:
+func show_town(save: SaveData, dungeons: Array[ExpeditionData], config: CharacterConfig, message: String = "") -> void:
 	_save = save
 	_dungeons = dungeons
+	_config = config
 	_message.text = message
 	_message.visible = message != ""
 	show_tab(_tab)
@@ -41,6 +52,8 @@ func show_tab(tab: String) -> void:
 		_content.remove_child(child)
 		child.queue_free()
 	sliders.clear()
+	item_buttons.clear()
+	_summary.text = "Level %d adventurer\n%d gold" % [_save.character.level, _save.character.gold]
 	match tab:
 		"dungeons":
 			_heading("Choose a dungeon")
@@ -50,32 +63,98 @@ func show_tab(tab: String) -> void:
 					_text("RANK %s  ·  %s" % [rank, dungeon.display_name], 20, Color.WHITE)
 					_text("Branching map: fights, elites, treasure, mysteries, a merchant, rest stops and exits, then the Goblin King. About 5–10 minutes.", 14, MUTED)
 					var enter := _button("Enter %s   (Enter)" % dungeon.display_name)
+					enter.disabled = _blocked
 					enter.pressed.connect(func() -> void: enter_dungeon_requested.emit(_dungeons.find(dungeon)))
 				else:
 					_text("RANK %s  ·  Sealed — not yet discovered" % rank, 15, Color(MUTED, 0.5))
 		"character":
-			_heading("Adventurer")
-			_text("Banked XP   %d\nGold   %d" % [_save.bank["xp"], _save.bank["gold"]], 18, Color.WHITE)
-			_text("Expeditions %d  ·  victories %d  ·  extractions %d  ·  defeats %d" % [_save.stats["expeditions"],
-				_save.stats["victories"], _save.stats["extractions"], _save.stats["defeats"]], 15, MUTED)
-			_text("Levels, stats and the Adventurer's Instinct talent arrive in Milestone 4. Banked XP will count toward them.", 14, MUTED)
-		"inventory":
-			_heading("Inventory")
-			_text("Your satchel is empty. Equipment and the town shop arrive in Milestone 4.\nGold   %d" % _save.bank["gold"], 16, MUTED)
+			_character_tab()
+		"equipment":
+			_equipment_tab()
+		"shop":
+			_shop_tab()
 		"history":
 			_heading("Expedition history")
 			if _save.history.is_empty():
 				_text("No expeditions yet.", 15, MUTED)
 			for entry in _save.history.slice(0, 10):
-				_text("%s  ·  %s  ·  %s  ·  floor %d/%d  ·  %s\n+%d XP  +%d gold banked  ·  %d kills  ·  %s" % [
+				var levels := ""
+				if int(entry.get("level_after", 0)) > int(entry.get("level_before", 0)):
+					levels = "  ·  level %d → %d" % [int(entry["level_before"]), int(entry["level_after"])]
+				_text("%s  ·  %s  ·  %s  ·  floor %d/%d  ·  %s\n+%d XP  +%d gold banked%s  ·  %d kills  ·  %s" % [
 					str(entry.get("date", "")).substr(0, 16), entry.get("dungeon", "?"), str(entry.get("result", "?")).to_upper(),
 					int(entry.get("floor", 0)), int(entry.get("floors", 0)), Hud.format_time(float(entry.get("time", 0.0))),
-					int(entry.get("xp_banked", 0)), int(entry.get("gold_banked", 0)), int(entry.get("kills", 0)), entry.get("upgrades", "")], 13, Color.WHITE)
+					int(entry.get("xp_banked", 0)), int(entry.get("gold_banked", 0)), levels, int(entry.get("kills", 0)), entry.get("upgrades", "")], 13, Color.WHITE)
 		"settings":
 			_heading("Settings")
 			for key: String in ["master", "music", "sfx"]:
 				_slider(key, {"master": "Master volume", "music": "Music volume", "sfx": "Sound effects volume"}[key])
 			_text("In the browser, sound starts after your first click or key press.\nF3 toggles the performance overlay.", 14, MUTED)
+
+
+func _character_tab() -> void:
+	var c := _save.character
+	_heading("Adventurer  ·  level %d" % c.level)
+	_text("XP   %d / %d to level %d   (%d XP banked in total)\nGold   %d" % [c.xp, _config.xp_for_next_level(c.level), c.level + 1, c.total_xp, c.gold], 18, Color.WHITE)
+	var sheet := StatSheet.new()
+	PlayerStats.build(sheet, _config.player_data, _config.weapon_data, _config.ability_data, c.loadout(_config))
+	var interval := _config.weapon_data.base_attack_interval / sheet.get_value(StatSheet.ATTACK_SPEED)
+	_text("Max health %d   ·   Magic Bolt %d damage every %.2f s   ·   Arcane Burst %d damage, %.1f s cooldown   ·   Speed %d   ·   Dash every %.1f s" % [
+		roundi(sheet.get_value(StatSheet.MAX_HEALTH)), roundi(sheet.get_value(StatSheet.AUTO_DAMAGE)), interval,
+		roundi(sheet.get_value(StatSheet.ACTIVE_DAMAGE)), sheet.get_value(StatSheet.ACTIVE_COOLDOWN),
+		roundi(sheet.get_value(StatSheet.MOVE_SPEED)), sheet.get_value(StatSheet.DASH_COOLDOWN)], 15, Color.WHITE)
+	_text("Each level: +%d max health and +%d Magic Bolt damage. Levels are gained when an expedition ends and its XP is banked." % [
+		roundi(_config.max_health_per_level), roundi(_config.auto_damage_per_level)], 14, MUTED)
+	var talent := _config.talent(c.talent)
+	if talent != null:
+		_text("Talent: %s" % talent.display_name, 18, GOLD)
+		_text(talent.description, 14, MUTED)
+	_text("Expeditions %d  ·  victories %d  ·  extractions %d  ·  defeats %d" % [c.stats["expeditions"],
+		c.stats["victories"], c.stats["extractions"], c.stats["defeats"]], 15, MUTED)
+
+
+func _equipment_tab() -> void:
+	var c := _save.character
+	_heading("Equipment")
+	var equipped := _config.item(c.weapon)
+	_text("Weapon slot:  %s" % (equipped.display_name if equipped != null else "empty"), 18, Color.WHITE)
+	if equipped != null:
+		_text(equipped.description, 14, MUTED)
+	var others := false
+	for item in _config.all_items():
+		if item.kind != ShopItemData.Kind.WEAPON or not c.owns(item.id) or item.id == c.weapon:
+			continue
+		others = true
+		var button := _button("Equip %s  —  %s" % [item.display_name, item.description])
+		button.disabled = _blocked
+		button.pressed.connect(func() -> void: equip_requested.emit(item.id))
+		item_buttons[item.id] = button
+	if not others:
+		_text("No other weapons owned. The shop sells better ones.", 14, MUTED)
+	_text("Skills", 20, ACCENT)
+	var learned := false
+	for item in _config.all_items():
+		if item.kind == ShopItemData.Kind.SKILL and c.owns(item.id):
+			learned = true
+			_text("%s: %s" % [item.display_name, item.description], 15, Color.WHITE)
+	if not learned:
+		_text("No permanent skill upgrades yet. The shop teaches them.", 14, MUTED)
+	_text("Equipment and skills are permanent: they are never lost, even on a defeat.", 14, MUTED)
+
+
+func _shop_tab() -> void:
+	var c := _save.character
+	_heading("Arcanist's shop")
+	_text("Spend banked gold on permanent items.   Gold   %d" % c.gold, 16, GOLD)
+	for item in _config.shop_items:
+		_text("%s  ·  %s  ·  %d gold" % [item.display_name, ShopItemData.kind_name(item.kind), item.price], 18, Color.WHITE)
+		_text(item.description, 14, MUTED)
+		var button := _button("Owned" if c.owns(item.id) else "Buy for %d gold" % item.price)
+		button.disabled = _blocked or not TownShop.can_buy(c, item)
+		button.pressed.connect(func() -> void: buy_requested.emit(item.id))
+		item_buttons[item.id] = button
+	if _blocked:
+		_text("The shop is closed until the damaged save is replaced (see above).", 14, Color("ffb14a"))
 
 
 func _dungeon_of_rank(rank: String) -> ExpeditionData:
@@ -158,7 +237,9 @@ func _build() -> void:
 	var title := Hud._make_label("EMBERWATCH", 40, ACCENT)
 	nav.add_child(title)
 	nav.add_child(Hud._make_label("The adventurers' town", 15, MUTED))
-	for entry: Array in [["dungeons", "Enter a dungeon"], ["character", "Character"], ["inventory", "Inventory"], ["history", "Expedition history"], ["settings", "Settings"]]:
+	_summary = Hud._make_label("", 16, GOLD)
+	nav.add_child(_summary)
+	for entry: Array in [["dungeons", "Enter a dungeon"], ["character", "Character"], ["equipment", "Equipment"], ["shop", "Shop"], ["history", "Expedition history"], ["settings", "Settings"]]:
 		var button := MenuOverlay._make_button()
 		button.text = entry[1]
 		button.custom_minimum_size = Vector2(260, 42)
@@ -189,6 +270,7 @@ func _build() -> void:
 
 
 func set_save_blocked(blocked: bool) -> void:
+	_blocked = blocked
 	var button := find_child("NewSave", true, false) as Button
 	if button != null:
 		button.visible = blocked

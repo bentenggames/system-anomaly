@@ -11,6 +11,12 @@ extends SceneTree
 ##   rest heals below 60% health, else trains; exits are taken below 35% health;
 ##   events pick a random option; upgrade rewards are picked at random.
 ##   Reports upgrade pairs (combinations) owned together in 4+ runs, best and worst.
+##   Every run starts with a fresh level-1 character (no items), unless --campaign.
+##
+## Campaign (Milestone 4 progression): one persistent character plays --runs expeditions
+## in a row, banking XP and gold, and buys town shop items as soon as it can afford
+## them (shop order). Reports level, gold and items per expedition:
+##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --campaign --runs=10
 ##
 ## Upgrade balance report (each upgrade alone vs. a no-upgrade baseline, same seeds):
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --eval-upgrades [--seeds=4] [--max]
@@ -35,6 +41,7 @@ var _route := "random"
 var _eval := false
 var _eval_seeds := 4
 var _eval_max := false
+var _campaign := false
 var _rng := RandomNumberGenerator.new()
 
 
@@ -56,6 +63,8 @@ func _initialize() -> void:
 			_eval_seeds = int(arg.trim_prefix("--seeds="))
 		elif arg == "--max":
 			_eval_max = true
+		elif arg == "--campaign":
+			_campaign = true
 	if _eval:
 		_eval_upgrades.call_deferred()
 	else:
@@ -126,24 +135,40 @@ const PANEL_SECONDS := 6.0
 
 func _run_all() -> void:
 	var runs: Array[Dictionary] = []
-	print("mode=%s route=%s runs=%d%s" % [_mode, _route, _runs, "  room=%d" % _start_room if _start_room > 0 else ""])
+	print("mode=%s route=%s runs=%d%s%s" % [_mode, _route, _runs, "  room=%d" % _start_room if _start_room > 0 else "", "  CAMPAIGN" if _campaign else ""])
+	var campaign_path := "user://bot_campaign_%d.json" % _seed
 	for i in _runs:
-		var r := await _play(_seed + i)
+		var r := await _play(_seed + i, campaign_path if _campaign else "")
 		runs.append(r)
-		print("seed %d  %-9s floor %d/%d  %3.0fs  hp_before_boss %s  elites %d  rests %d  exit_hp %s  upgrades: %s" % [
+		print("seed %d  %-9s floor %d/%d  %3.0fs  hp_before_boss %s  elites %d  rests %d  exit_hp %s  xp %d->%d banked %d  level %d->%d  gold+%d=%d  items %s  upgrades: %s" % [
 			_seed + i, r["outcome"], r["floor"], r["floors"], r["duration"],
 			"%.0f/%.0f" % [r["hp_before_boss"], r["max_hp_before_boss"]] if r["hp_before_boss"] >= 0.0 else "-",
-			r["elites"], r["rests"], "%.0f" % r["exit_hp"] if r["exit_hp"] >= 0.0 else "-", r["upgrades"]])
+			r["elites"], r["rests"], "%.0f" % r["exit_hp"] if r["exit_hp"] >= 0.0 else "-",
+			r["xp"], r["earned_xp"], r["xp_banked"], r["level_before"], r["level_after"], r["gold_banked"], r["gold_total"], r["items"], r["upgrades"]])
 	_report(runs)
+	if _campaign:
+		_remove_save(campaign_path)
 	quit(0)
 
 
-func _play(run_seed: int) -> Dictionary:
+func _remove_save(path: String) -> void:
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
+
+
+## Plays one expedition. With `save_path` the character persists between calls
+## (campaign) and buys affordable town items first; otherwise it starts fresh.
+func _play(run_seed: int, save_path: String = "") -> Dictionary:
 	_rng.seed = run_seed
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate() as GameFlow
-	main.save_path = "user://bot_save_%d.json" % run_seed
+	var keep_save := save_path != ""
+	main.save_path = save_path if keep_save else "user://bot_save_%d.json" % run_seed
 	root.add_child(main)
 	await process_frame
+	if keep_save:
+		for item in main.character_config.shop_items:
+			main.buy_item(item.id)
+	var level_before := main.save.character.level
 	main.enter_dungeon(0, run_seed)
 	if _start_room > 0:
 		main.debug_fight(_start_room)
@@ -189,18 +214,25 @@ func _play(run_seed: int) -> Dictionary:
 	r["stacks"] = run.stacks.duplicate()
 	r["gold"] = run.gold
 	r["xp"] = run.xp
-	r["banked_gold"] = main.save.bank["gold"]
-	r["banked_xp"] = main.save.bank["xp"]
+	var summary := main.last_summary
+	r["banked_gold"] = summary.get("gold_banked", 0)
+	r["gold_banked"] = summary.get("gold_banked", 0)
+	r["xp_banked"] = summary.get("xp_banked", 0)
+	r["earned_xp"] = run.earned_xp()
+	r["level_before"] = level_before
+	r["level_after"] = main.save.character.level
+	r["gold_total"] = main.save.character.gold
+	r["items"] = ",".join(main.save.character.items.filter(func(id: StringName) -> bool: return id != &"apprentice_wand"))
 	var names: PackedStringArray = []
 	for id: StringName in run.stacks:
 		names.append("%s%s" % [id, "x%d" % run.stacks[id] if run.stacks[id] > 1 else ""])
 	r["upgrades"] = ",".join(names)
-	var save_path := main.save_path
+	var used_path := main.save_path
 	main.queue_free()
 	await process_frame
 	paused = false
-	for suffix in ["", ".bak", ".tmp"]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path + suffix))
+	if not keep_save:
+		_remove_save(used_path)
 	return r
 
 
@@ -349,6 +381,14 @@ func _report(runs: Array[Dictionary]) -> void:
 		reached_boss, boss_wins, reached_boss, duration / 60.0, MAP_SECONDS_PER_CHOICE, PANEL_SECONDS])
 	print("   avg health before boss %.0f   avg upgrade levels at the boss %.1f   avg boss fight %.0f s (won fights)" % [
 		avg.call(hp_before_boss), avg.call(stacks_at_boss), avg.call(boss_times)])
+	var xp_by := {"victory": [], "extracted": [], "defeat": []}
+	var banked_by := {"victory": [], "extracted": [], "defeat": []}
+	for r in runs:
+		xp_by[r["outcome"]].append(r["earned_xp"])
+		banked_by[r["outcome"]].append(r["xp_banked"])
+	print("== XP (talent included) earned / banked per expedition: victory %.0f / %.0f   extracted %.0f / %.0f   defeat %.0f / %.0f" % [
+		avg.call(xp_by["victory"]), avg.call(banked_by["victory"]), avg.call(xp_by["extracted"]), avg.call(banked_by["extracted"]),
+		avg.call(xp_by["defeat"]), avg.call(banked_by["defeat"])])
 	print("== DAMAGE PER ENCOUNTER: fight %.1f  elite %.1f  boss %.1f" % [avg.call(dmg[MapNode.Type.COMBAT]), avg.call(dmg[MapNode.Type.ELITE]), avg.call(dmg[MapNode.Type.BOSS])])
 	print("== ROUTES BY ELITES TAKEN (runs / victories / deaths):")
 	for e in by_elites.keys():

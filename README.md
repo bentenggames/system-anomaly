@@ -11,12 +11,16 @@ Project documents:
 - History: [`DEVLOG.md`](DEVLOG.md)
 - Handoff reports: [`docs/handoffs/`](docs/handoffs/) (format: [`HANDOFF_TEMPLATE.md`](HANDOFF_TEMPLATE.md))
 
-**Current status: Milestone 3 complete and merged into `main` (playtested and approved).**
+**Current status: Milestone 4 (permanent character, save and resume) is on branch
+`claude/milestone-4`, awaiting the director's playtest. `main` holds Milestones 1–3.**
 Start in the town of Emberwatch, enter Goblin Caverns (rank F) and climb a seeded,
 branching map: fights, elite fights, treasure, mystery events, a merchant, rest stops
-and exit tunnels, then the two-phase Goblin King. Rewards are banked in town when an
-expedition ends (win, extraction or death). Procedural sound effects and music.
-`main` holds Milestones 1–3. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
+and exit tunnels, then the two-phase Goblin King. When an expedition ends (win,
+extraction or death) its XP and gold are banked into your permanent adventurer:
+levels raise health and Magic Bolt damage, and gold buys a better wand and a
+permanent Arcane Burst upgrade in town. Expeditions are saved at every room, so you
+can close the game and resume. Procedural sound effects and music.
+See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## Play in your browser
 
@@ -24,8 +28,8 @@ expedition ends (win, extraction or death). Procedural sound effects and music.
 
 **Development builds:** every `claude/**` branch is published at
 `https://bentenggames.github.io/system-anomaly/branches/<branch-name>/`, with `/` in
-the branch name replaced by `-`. For example, `claude/milestone-3` is at
-https://bentenggames.github.io/system-anomaly/branches/claude-milestone-3/
+the branch name replaced by `-`. For example, `claude/milestone-4` is at
+https://bentenggames.github.io/system-anomaly/branches/claude-milestone-4/
 
 Every push to `main` or a `claude/**` branch runs the *Test and publish web build*
 workflow. It runs the test suite, exports the Web build and publishes it to the
@@ -66,9 +70,15 @@ abandon the expedition (this counts as a defeat).
 
 ## How to play
 
-1. **Town (Emberwatch).** Enter a dungeon. Other tabs: character (banked XP and gold),
-   inventory (placeholder), expedition history and settings (master, music and sound
-   volume). Ranks E–S are sealed placeholders for later dungeons.
+1. **Town (Emberwatch).** Enter a dungeon. Other tabs:
+   - **Character:** level, XP to the next level, current stats, the talent
+     (Adventurer's Instinct: +10% XP from every expedition) and statistics.
+   - **Equipment:** the weapon slot (swap between owned wands) and learned skills.
+   - **Shop:** Emberglass Wand (150 gold, +2 Magic Bolt damage) and Burst Resonance
+     (200 gold, Arcane Burst +25% damage and 1 s shorter cooldown). Both are permanent.
+   - **Expedition history** and **settings** (master, music and sound volume).
+
+   Ranks E–S are sealed placeholders for later dungeons.
 2. **Map.** Each route climbs 6 floors, then the Goblin King. Only rooms connected to
    your current room can be chosen. Every route reaches the boss and contains at least
    3 fights. Hover a room to preview it.
@@ -84,20 +94,29 @@ abandon the expedition (this counts as a defeat).
    | Exit (^) | Leave with everything, or press on |
    | Boss (crown) | The Goblin King: telegraphed charge, volley, slam and summons; enraged at 50% |
 
-3. **Ending an expedition.** Beating the boss or leaving through an exit banks 100% of
-   the XP and gold you carry. Dying banks 25% of the XP and none of the gold. Upgrades
-   always reset. Banked XP and gold do nothing yet: levels, equipment and the town shop
-   arrive in Milestone 4.
+3. **Ending an expedition.** XP you collect gets the talent's +10% once, when the
+   expedition ends. Beating the boss or leaving through an exit banks 100% of that XP
+   and the gold you carry. Dying (or abandoning) banks 25% of the XP and none of the
+   gold. Upgrades always reset. Banked XP raises your level: the first level needs
+   100 XP, each later level 50 more (100, 150, 200, ...). Each level gives +5 max
+   health and +1 Magic Bolt damage. Gold, equipment and skills are never lost.
 
-**Saves.** The game saves banked XP and gold, expedition history, statistics and
-settings when an expedition ends or a setting changes (desktop: Godot's
-`user://system_anomaly_save.json`, with a `.bak` backup; browser: the same file in the
-site's IndexedDB storage, which clearing site data erases). The stable and development
-builds share one browser save because they are on the same site. An
-expedition in progress is **not** saved yet: closing the game mid-expedition discards
-that expedition and banks nothing. Resuming expeditions is planned for Milestone 4.
-If the save file is damaged the game loads the backup, or says so and waits for you to
-choose a fresh save; it never silently overwrites it.
+**Saves.** One save file holds your character, settings, history and the expedition
+in progress (desktop: Godot's `user://system_anomaly_save_v2.json`, with a `.bak`
+backup; browser: the same file in the site's IndexedDB storage, which clearing site
+data erases).
+- **Resuming:** the expedition is saved at the start of every room, after every won
+  fight, reward choice and room decision, and after every merchant purchase. When you
+  reopen the game it offers to resume or abandon it. If the game closed during a fight,
+  that fight restarts from its beginning with the health you entered it with; anything
+  collected in the unfinished attempt is not kept. Reward choices, merchant stock and
+  event outcomes are fixed per room and are never rerolled.
+- **Older saves:** on its first launch Milestone 4 converts the Milestone 3 save
+  (banked XP becomes levels, banked gold stays) into the new file and leaves the old
+  file untouched, so the stable build (same site, same browser storage) keeps working.
+- **Damaged saves:** the game loads the backup, or says so and waits for you to choose
+  a fresh save; it never silently overwrites a damaged save. A saved expedition that
+  can no longer be read is closed like an abandoned one, with an explanation.
 
 Playtest feedback that helps most:
 
@@ -127,7 +146,8 @@ All checks (import, test suite, 30-second boot smoke test):
 tools/run_checks.sh
 ```
 
-Add the Web export and a headless-Chromium smoke test of the exported build:
+Add the Web export and a headless-Chromium smoke test of the exported build (town → map →
+fight → pause → reload the page → resume the saved fight):
 
 ```bash
 tools/run_checks.sh --web
@@ -147,6 +167,13 @@ Expedition metrics from a heuristic bot that plays whole expeditions through the
 
 ```bash
 godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=40 --route=random
+```
+
+Progression campaign: one persistent character plays several expeditions in a row and buys
+shop items as soon as it can afford them (level, XP and gold per expedition):
+
+```bash
+godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --campaign --runs=12
 ```
 
 Upgrade balance report (each upgrade alone vs. a baseline, same seeds; add `--max` for max stacks):
@@ -202,8 +229,13 @@ inspector or edit the `.tres` text directly. No code changes are needed.
 | `data/upgrades/*.tres` | 15 temporary upgrades: rarity, stack cap, stat modifiers |
 | `data/events/*.tres` | 5 mystery events: options, costs, chances, outcomes |
 | `data/expeditions/goblin_caverns.tres` | map shape and room weights (`MapConfig`), fight pools by floor, rarity weights, gold ranges, 10% post-fight heal, 35% rest heal, merchant prices |
+| `data/character/character_config.tres` | level curve (100 XP, +50 per level), +5 health and +1 bolt damage per level, starting talent and weapon, town shop list |
+| `data/talents/*.tres` | Adventurer's Instinct (+10% XP) |
+| `data/shop/*.tres` | Apprentice's Wand (starter), Emberglass Wand, Burst Resonance: price and stat modifiers |
 
 All stat maths goes through `StatSheet`: `(base + flat) × (1 + percent)`, then clamped.
+`PlayerStats` is the one place that fills the sheet: base values, plus character level
+growth (added to base), plus item and upgrade modifiers.
 Attack speed is a rate multiplier (interval = base interval ÷ attack speed). Ability
 cooldowns are separate durations.
 
@@ -213,15 +245,19 @@ cooldowns are separate durations.
 project.godot, export_presets.cfg   Godot project and Web export preset
 scenes/        main, encounter, arena, player, enemies, projectiles, pickups
 scripts/
-  game/        GameFlow: town / map / fight / reward / room / settlement screens and input
+  game/        GameFlow: screens, transitions, checkpoints, resume and input;
+               RoomPanels: room, settlement and resume panels
   map/         MapNode, DungeonMap, MapGenerator (seeded, versioned)
   run/         RunState (one expedition), RunRules (rooms, events, merchant, rest),
-               Settlement (banks rewards once per run), UpgradeSystem
-  persistence/ SaveData (versioned, validated), SaveService (temp file + backup)
+               Settlement (banks rewards into the character once per run), UpgradeSystem
+  progression/ CharacterState (level, XP, gold, items), Loadout (permanent bonuses
+               taken into an expedition), TownShop
+  persistence/ SaveData (schema 2, migration from 1), SaveService (temp file + backup),
+               SaveSession (damaged-save state), RunSerializer (expedition checkpoints)
   audio/       AudioManager (autoload "Audio": buses, voice limits), SfxSynth, MusicBuilder
   encounter/   Encounter (timer, score, single win/lose), EnemySpawner (pure, seeded)
   player/      Player (movement, dash, damage intake), ShakeCamera
-  combat/      StatSheet, Cooldown, HealthComponent, Targeting, AutoWeapon,
+  combat/      StatSheet, PlayerStats, Cooldown, HealthComponent, Targeting, AutoWeapon,
                Projectile, AreaBlastAbility, TargetingReticle
   enemies/     Enemy state machine, controllers (chaser, archer, brute, Goblin King),
                telegraphs, status effects
@@ -232,7 +268,7 @@ scripts/
   ui/          TownScreen, MapScreen/MapView, ChoicePanel, RewardOverlay, Hud,
                MenuOverlay, MeterBar, CooldownSlot, PerfOverlay (F3)
   data/        Resource classes (player, weapon, ability, enemy, encounter, upgrade,
-               event, expedition, map config)
+               event, expedition, map config, character config, talent, shop item)
   core/        NodeUtils
 data/          .tres tuning files
 tests/         headless test runner, suites, flow driver, combat sandbox

@@ -2,23 +2,30 @@ class_name GameFlow
 extends Node
 ## Game flow controller:
 ##   TOWN -> MAP -> (fight: PLAYING <-> PAUSED -> REWARD | room: NODE) -> MAP -> ... -> boss
-##   -> SETTLEMENT -> TOWN.   Dying, extracting or beating the boss ends the expedition;
-## Settlement banks rewards exactly once and the save is written.
-## Owns the RunState (temporary) and the SaveData (persistent). Each fight is a brand
-## new Encounter instance, so nothing leaks between fights or expeditions.
+##   -> SETTLEMENT -> TOWN.
+## Dying, extracting or beating the boss ends the expedition. Settlement banks the
+## rewards into the permanent character exactly once, in the same save write that
+## clears the active run. Every safe checkpoint (expedition start, room entry, fight
+## won, reward chosen, room resolved, merchant purchase) is saved, so closing the game
+## resumes there; a fight that was interrupted restarts from its beginning.
+## Owns the RunState (temporary) and the SaveSession (persistent). Each fight is a
+## brand new Encounter instance, so nothing leaks between fights or expeditions.
+## Room panels are built by RoomPanels; town purchases go through TownShop.
 
 enum Screen { TOWN, MAP, PLAYING, PAUSED, REWARD, NODE, SETTLEMENT }
 
 const ACCENT := Color("8e6cff")
-const VICTORY_COLOR := Color("7be07b")
-const DEFEAT_COLOR := Color("ff5a5a")
-const GOLD_COLOR := Color("ffcf4a")
 const CONTROLS_TEXT := "WASD / Arrows — move      Space — dash (brief invulnerability)\nQ — Arcane Burst at the mouse cursor      Esc / P — pause"
+const CHECKPOINT_TEXT := "Your expedition is saved at the start of every room. If the game closes during a fight, that fight restarts from its beginning and nothing collected in the unfinished attempt is kept. Reward choices are never rerolled."
 
 @export var dungeons: Array[ExpeditionData] = []
+@export var character_config: CharacterConfig
 @export var encounter_scene: PackedScene
 ## Tests point this at a scratch file so they never touch the player's save.
 @export var save_path: String = SaveService.DEFAULT_PATH
+## Older (schema 1) save to migrate when `save_path` does not exist. Empty = the
+## Milestone 3 file, but only for the default save path (never for test saves).
+@export var legacy_save_path: String = ""
 
 @onready var encounter_host: Node2D = $EncounterHost
 @onready var hud: Hud = $Hud
@@ -28,29 +35,42 @@ const CONTROLS_TEXT := "WASD / Arrows — move      Space — dash (brief invuln
 @onready var map_screen: MapScreen = $MapScreen
 @onready var choice_panel: ChoicePanel = $ChoicePanel
 
-var save_service: SaveService
-var save: SaveData
+var session: SaveSession
+var save: SaveData:
+	get:
+		return session.data if session != null else null
 ## True when the save on disk is damaged and was not replaced yet.
-var save_blocked: bool = false
-var save_message: String = ""
+var save_blocked: bool:
+	get:
+		return session != null and session.blocked
+var save_message: String:
+	get:
+		return session.message if session != null else ""
+## False after a save write failed (the settlement screen then offers a retry).
+var last_write_ok: bool = true
 var run: RunState
 var encounter: Encounter
 var screen: Screen = Screen.TOWN
 var encounters_started: int = 0
 ## Summary of the last settled expedition (shown on the settlement screen).
 var last_summary: Dictionary = {}
-## What the NODE panel is showing: treasure, event, event_result, merchant, rest,
-## train, extraction, result, settlement.
+## What the NODE panel is showing: treasure, event, merchant, rest, train, extraction,
+## result, settlement, resume, lost_run.
 var node_mode: StringName = &""
+var panels: RoomPanels
+## The mystery event in the current room (deterministic per room).
+var current_event: MysteryEventData
+## A saved expedition that failed validation, and why (closed from the lost_run panel).
+var lost_run: Dictionary = {}
+var restore_error: String = ""
 var _node_actions: Array[Callable] = []
 var _damage_this_fight: float = 0.0
-var _last_gold: int = 0
-var _event: MysteryEventData
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	encounter_host.process_mode = Node.PROCESS_MODE_PAUSABLE
+	panels = RoomPanels.new(self)
 	overlay.primary_pressed.connect(func() -> void: set_paused(false))
 	overlay.secondary_pressed.connect(abandon_run)
 	reward_overlay.chosen.connect(choose_upgrade)
@@ -58,11 +78,15 @@ func _ready() -> void:
 	map_screen.node_chosen.connect(func(id: int) -> void: select_node(id))
 	town.enter_dungeon_requested.connect(func(index: int) -> void: enter_dungeon(index))
 	town.settings_changed.connect(_on_settings_changed)
-	town.new_save_requested.connect(_start_fresh_save)
+	town.new_save_requested.connect(start_fresh_save)
+	town.buy_requested.connect(func(id: StringName) -> void: buy_item(id))
+	town.equip_requested.connect(func(id: StringName) -> void: equip_item(id))
 	overlay.set_footer(build_label())
-	_load_save()
 	var args := OS.get_cmdline_user_args()
-	if "--autostart" in args or Array(args).any(func(a: String) -> bool: return a.begins_with("--room=")):
+	var debug_start := "--autostart" in args or Array(args).any(func(a: String) -> bool: return a.begins_with("--room="))
+	# Debug sessions never read or write the player's save.
+	_load_save(not debug_start)
+	if debug_start:
 		enter_dungeon(0)
 		var room := 0
 		for arg in args:
@@ -72,48 +96,55 @@ func _ready() -> void:
 			debug_fight(room)
 		else:
 			select_node(run.available_nodes()[0])
+	elif run != null:
+		show_node(&"resume")
+	elif not lost_run.is_empty():
+		show_node(&"lost_run")
 	else:
 		_set_screen(Screen.TOWN)
 
 
 # --- Save ---------------------------------------------------------------------
 
-func _load_save() -> void:
-	save_service = SaveService.new(save_path)
-	save = save_service.load_save()
-	save_message = save_service.last_error
-	save_blocked = save == null
-	if save == null:
-		save = SaveData.new()  # play on, but never overwrite the damaged file silently
+func _load_save(persist: bool = true) -> void:
+	var legacy := legacy_save_path
+	if legacy == "" and save_path == SaveService.DEFAULT_PATH:
+		legacy = SaveService.LEGACY_PATH
+	session = SaveSession.new(save_path, character_config, legacy, persist)
+	session.load()
 	_audio_apply()
+	if save.active_run != null:
+		var errors := PackedStringArray()
+		run = RunSerializer.from_dict(save.active_run, dungeons, character_config, errors)
+		if run == null:
+			lost_run = save.active_run
+			restore_error = "; ".join(errors)
+			print("Save: the saved expedition could not be restored: %s" % restore_error)
+		else:
+			print("Save: expedition restored at checkpoint %s, floor %d" % [RunState.Phase.keys()[run.phase], run.floor_number()])
 
 
-func _write_save() -> bool:
-	if save_blocked:
-		return false
-	if save_service.write(save) != OK:
-		save_message = "Saving failed: %s. Your progress is kept in memory; try again from town." % save_service.last_error
-		return false
-	return true
+func write_save() -> bool:
+	last_write_ok = session.write()
+	return last_write_ok
 
 
-func _start_fresh_save() -> void:
-	# Keep the damaged files for inspection instead of deleting them.
-	var dir := DirAccess.open(save_path.get_base_dir())
-	if dir != null:
-		for path in [save_path, save_service.backup_path()]:
-			if FileAccess.file_exists(path):
-				dir.rename(path, path + ".corrupt")
-	save_blocked = false
-	save_message = "Started a fresh save. The damaged file was kept with a .corrupt extension."
-	_write_save()
+## Saves the expedition at its current safe checkpoint (plus the character).
+func checkpoint() -> void:
+	if run != null and run.outcome == RunState.Outcome.IN_PROGRESS:
+		save.active_run = RunSerializer.to_dict(run)
+	write_save()
+
+
+func start_fresh_save() -> void:
+	session.start_fresh()
 	_set_screen(Screen.TOWN)
 
 
 func _on_settings_changed(settings: Dictionary) -> void:
 	save.settings = settings
 	_audio_apply()
-	_write_save()
+	write_save()
 
 
 func _audio_apply() -> void:
@@ -123,12 +154,39 @@ func _audio_apply() -> void:
 		audio.set_music_enabled(true)
 
 
+# --- Town -----------------------------------------------------------------------
+
+## Buys a town shop item with banked gold and saves. False if not possible.
+func buy_item(id: StringName) -> bool:
+	if screen != Screen.TOWN or save_blocked or not TownShop.buy(save.character, character_config.item(id)):
+		return false
+	Sfx.play(&"coin")
+	write_save()
+	_set_screen(Screen.TOWN)
+	return true
+
+
+## Puts an owned weapon in the weapon slot and saves. False if not possible.
+func equip_item(id: StringName) -> bool:
+	if screen != Screen.TOWN or save_blocked or not TownShop.equip(save.character, character_config.item(id)):
+		return false
+	Sfx.play(&"click")
+	write_save()
+	_set_screen(Screen.TOWN)
+	return true
+
+
 # --- Expedition ---------------------------------------------------------------
 
-## Starts a new expedition in dungeon `index` (seed 0 = random).
+## Starts a new expedition in dungeon `index` (seed 0 = random) with the character's
+## current loadout. Refused while another expedition is still in progress.
 func enter_dungeon(index: int = 0, run_seed: int = 0) -> void:
-	run = RunState.new(dungeons[clampi(index, 0, dungeons.size() - 1)], run_seed if run_seed != 0 else randi())
+	if run != null and run.outcome == RunState.Outcome.IN_PROGRESS:
+		return
+	var dungeon := dungeons[clampi(index, 0, dungeons.size() - 1)]
+	run = RunState.new(dungeon, run_seed if run_seed != 0 else randi(), null, save.character.loadout(character_config))
 	Sfx.play(&"click")
+	checkpoint()  # the generated map
 	_set_screen(Screen.MAP)
 
 
@@ -137,21 +195,39 @@ func select_node(id: int) -> bool:
 	if screen != Screen.MAP or run == null or not run.select(id):
 		return false
 	Sfx.play(&"click")
+	checkpoint()  # room entry: a fight restarts from here if the game closes
+	_open_current_node()
+	return true
+
+
+func _open_current_node() -> void:
 	match run.current().type:
 		MapNode.Type.COMBAT, MapNode.Type.ELITE, MapNode.Type.BOSS:
 			_start_fight()
 		MapNode.Type.TREASURE:
-			_show_node(&"treasure")
+			show_node(&"treasure")
 		MapNode.Type.EVENT:
-			_event = RunRules.event_for(run)
-			_show_node(&"event")
+			current_event = RunRules.event_for(run)
+			show_node(&"event")
 		MapNode.Type.MERCHANT:
-			_show_node(&"merchant")
+			show_node(&"merchant")
 		MapNode.Type.REST:
-			_show_node(&"rest")
+			show_node(&"rest")
 		MapNode.Type.EXTRACTION:
-			_show_node(&"extraction")
-	return true
+			show_node(&"extraction")
+
+
+## Continues a restored expedition from its saved checkpoint.
+func resume_run() -> void:
+	match run.phase:
+		RunState.Phase.MAP:
+			go_to_map()
+		RunState.Phase.FIGHT:
+			_start_fight()
+		RunState.Phase.REWARD:
+			_set_screen(Screen.REWARD)
+		RunState.Phase.ROOM:
+			_open_current_node()
 
 
 ## Debug/testing: fight room `room` immediately (1-based combat pool index; one past
@@ -165,6 +241,7 @@ func debug_fight(room: int) -> void:
 		run.map.node(start).encounter = dungeon.combat_pool[room - 1]
 		run.current_node = start
 	run.visited.append(run.current_node)
+	run.phase = RunState.Phase.FIGHT
 	_start_fight()
 
 
@@ -191,14 +268,17 @@ func _start_fight() -> void:
 func _on_encounter_finished(result: Encounter.Result) -> void:
 	run.record_fight(encounter, _damage_this_fight)
 	if result == Encounter.Result.DEFEAT:
-		_end_run(RunState.Outcome.DEFEAT)
+		end_run(RunState.Outcome.DEFEAT)
 		return
-	_last_gold = RunRules.fight_gold(run)
-	run.gold += _last_gold
+	run.last_fight_gold = RunRules.fight_gold(run)
+	run.gold += run.last_fight_gold
 	if run.is_boss_node():
-		_end_run(RunState.Outcome.VICTORY)
+		end_run(RunState.Outcome.VICTORY)
 		return
 	run.heal_after_fight()
+	run.phase = RunState.Phase.REWARD
+	run.get_offer()  # rolled now, so the checkpoint holds the exact offer
+	checkpoint()
 	_set_screen(Screen.REWARD)
 
 
@@ -211,20 +291,39 @@ func choose_upgrade(index: int) -> void:
 		return
 	run.choose(offer[index])
 	Sfx.play(&"upgrade")
+	finish_room()
+	go_to_map()
+
+
+## The current room is resolved: the next checkpoint is the map.
+func finish_room() -> void:
+	run.complete_node()
+	checkpoint()
+
+
+func go_to_map() -> void:
 	_set_screen(Screen.MAP)
 
 
 func abandon_run() -> void:
 	if run != null and screen == Screen.PAUSED:
-		_end_run(RunState.Outcome.DEFEAT)
+		end_run(RunState.Outcome.DEFEAT)
 
 
-func _end_run(outcome: RunState.Outcome) -> void:
+## Ends the expedition: settlement banks rewards into the character and clears the
+## active run, then one save write commits both.
+func end_run(outcome: RunState.Outcome) -> void:
+	if run.outcome != RunState.Outcome.IN_PROGRESS:
+		return
 	run.outcome = outcome
-	last_summary = Settlement.settle(save, run)
-	_write_save()
+	last_summary = Settlement.settle(save, run, character_config)
+	write_save()
 	Sfx.play(&"defeat" if outcome == RunState.Outcome.DEFEAT else &"victory")
-	_show_node(&"settlement")
+	show_node(&"settlement")
+
+
+func retry_settlement_save() -> void:
+	write_save()
 
 
 func return_to_town() -> void:
@@ -236,7 +335,15 @@ func return_to_town() -> void:
 	_set_screen(Screen.TOWN)
 
 
-# --- Rooms outside combat -------------------------------------------------------
+## Closes a saved expedition that could not be restored (like abandoning it).
+func close_lost_run() -> void:
+	Settlement.settle_unrestorable(save, lost_run, restore_error, character_config)
+	lost_run = {}
+	write_save()
+	_set_screen(Screen.TOWN)
+
+
+# --- Panels outside combat -------------------------------------------------------
 
 ## Picks option `index` on the current NODE / SETTLEMENT panel.
 func choose_option(index: int) -> void:
@@ -252,117 +359,17 @@ func node_option_labels() -> PackedStringArray:
 	return choice_panel.option_labels()
 
 
-func _show_node(mode: StringName, body_override: String = "") -> void:
+## Shows a choice panel (`mode` is a RoomPanels mode).
+func show_node(mode: StringName, body_override: String = "") -> void:
 	node_mode = mode
+	var panel := panels.build(mode, body_override)
 	var options: Array[Dictionary] = []
 	_node_actions = []
-	var title := ""
-	var subtitle := "HP %d / %d   ·   Gold %d" % [ceili(run.current_health()), roundi(run.max_health()), run.gold]
-	var body := body_override
-	var accent := ACCENT
-	match mode:
-		&"treasure":
-			title = "TREASURE"
-			accent = GOLD_COLOR
-			body = "A goblin strongbox, half buried in the rubble."
-			_add_option(options, "Open the chest", true, func() -> void:
-				var found := RunRules.open_treasure(run)
-				Sfx.play(&"treasure")
-				var upgrade: UpgradeData = found["upgrade"]
-				_show_node(&"result", "+%d gold%s" % [found["gold"], "\nInside: %s — %s" % [upgrade.display_name, upgrade.description] if upgrade != null else ""]))
-		&"event":
-			title = _event.title.to_upper()
-			body = _event.text
-			for option in _event.options:
-				var label := option.label + (" (%d gold)" % option.gold_cost if option.gold_cost > 0 else "") + ("  —  " + option.hint if option.hint != "" else "")
-				_add_option(options, label, RunRules.can_pick_option(run, option), func() -> void:
-					_show_node(&"result", RunRules.resolve_event(run, option)))
-		&"merchant":
-			title = "MERCHANT"
-			accent = Color("6be08a")
-			body = "\"Shiny things for shiny coins, adventurer.\"\n"
-			var stock := RunRules.merchant_stock(run)
-			for i in stock.size():
-				var item: Dictionary = stock[i]
-				var upgrade: UpgradeData = item["upgrade"]
-				var label: String
-				if upgrade != null and not item["sold"]:
-					var level := run.stacks_of(upgrade.id)
-					body += "\n%s%s: %s" % [upgrade.display_name, " (level %d → %d)" % [level, level + 1] if level > 0 else "", upgrade.description]
-				if upgrade != null:
-					label = "%s (%s) — %d gold%s" % [upgrade.display_name, UpgradeData.rarity_name(upgrade.rarity), item["price"], "  [sold]" if item["sold"] else ""]
-				else:
-					label = "Healing draught: +%d%% health — %d gold%s" % [roundi(float(item["heal_fraction"]) * 100.0), item["price"], "  [sold]" if item["sold"] else ""]
-				var maxed := upgrade != null and run.stacks_of(upgrade.id) >= upgrade.max_stacks
-				_add_option(options, label, not item["sold"] and run.gold >= int(item["price"]) and not maxed, func() -> void:
-					if RunRules.buy(run, i):
-						Sfx.play(&"heal" if upgrade == null else &"coin")
-					_show_node(&"merchant"))
-			_add_option(options, "Leave", true, func() -> void: _set_screen(Screen.MAP))
-		&"rest":
-			title = "REST STOP"
-			accent = Color("59b8ff")
-			body = "A quiet alcove with a dying campfire. You have time for one thing."
-			var heal := minf(run.max_health() * run.expedition.rest_heal_fraction, run.max_health() - run.current_health())
-			_add_option(options, "Rest: heal %d%% (+%d health)" % [roundi(run.expedition.rest_heal_fraction * 100.0), ceili(heal)], true, func() -> void:
-				var healed := RunRules.rest(run)
-				Sfx.play(&"heal")
-				_show_node(&"result", "You rest by the fire. +%d health." % roundi(healed)))
-			var trainable := RunRules.train_options(run)
-			_add_option(options, "Train: improve one of your upgrades" if not trainable.is_empty() else "Train: learn a random new upgrade", true, func() -> void:
-				if trainable.is_empty():
-					var gained := RunRules.train(run, null)
-					Sfx.play(&"upgrade")
-					_show_node(&"result", "You practise a new technique: %s." % ("%s\n%s" % [gained.display_name, gained.description] if gained != null else "nothing new"))
-				else:
-					_show_node(&"train"))
-		&"train":
-			title = "TRAIN"
-			accent = Color("59b8ff")
-			body = "Choose an upgrade to improve by one level. Each level adds:\n"
-			for upgrade in RunRules.train_options(run).slice(0, 5):
-				body += "\n%s: %s" % [upgrade.display_name, upgrade.description]
-				_add_option(options, "%s  (level %d → %d)" % [upgrade.display_name, run.stacks_of(upgrade.id), run.stacks_of(upgrade.id) + 1], true, func() -> void:
-					RunRules.train(run, upgrade)
-					Sfx.play(&"upgrade")
-					_show_node(&"result", "%s improved to level %d.\nEach level: %s" % [upgrade.display_name, run.stacks_of(upgrade.id), upgrade.description]))
-		&"extraction":
-			title = "EXIT TUNNEL"
-			accent = Color("3fe0d0")
-			body = "Daylight above. Leave now and bank 100%% of your XP (%d) and gold (%d), or press on toward the Goblin King.\nIf you die, you keep only 25%% of your XP and none of the gold." % [run.xp, run.gold]
-			_add_option(options, "Leave the dungeon with everything", true, func() -> void: _end_run(RunState.Outcome.EXTRACTED))
-			_add_option(options, "Press on", true, func() -> void: _set_screen(Screen.MAP))
-		&"result":
-			title = run.current().type_name().to_upper()
-			_add_option(options, "Continue", true, func() -> void: _set_screen(Screen.MAP))
-		&"settlement":
-			var s := last_summary
-			match run.outcome:
-				RunState.Outcome.VICTORY:
-					title = "EXPEDITION COMPLETE"
-					accent = VICTORY_COLOR
-					subtitle = "The Goblin King has fallen."
-				RunState.Outcome.EXTRACTED:
-					title = "EXTRACTED"
-					accent = Color("3fe0d0")
-					subtitle = "You escaped with everything you carried."
-				_:
-					title = "DEFEATED"
-					accent = DEFEAT_COLOR
-					subtitle = "You fell on floor %d. You keep 25%% of your XP and none of the gold." % run.floor_number()
-			body = "Fights won %d   ·   Enemies slain %d   ·   Time %s\nXP %d → banked %d   ·   Gold %d → banked %d\nUpgrades (left behind): %s" % [
-				run.fights_won, run.kills, Hud.format_time(run.time), s.get("xp_earned", run.xp), s.get("xp_banked", 0),
-				s.get("gold_earned", run.gold), s.get("gold_banked", 0), run.upgrade_summary()]
-			if save_message != "":
-				body += "\n\n" + save_message
-			_add_option(options, "Return to town", true, return_to_town)
-	choice_panel.show_panel(title, subtitle, body, options, accent)
+	for option: Dictionary in panel["options"]:
+		options.append({"label": option["label"], "enabled": option["enabled"]})
+		_node_actions.append(option["action"])
+	choice_panel.show_panel(panel["title"], panel["subtitle"], panel["body"], options, panel["accent"])
 	_set_screen(Screen.SETTLEMENT if mode == &"settlement" else Screen.NODE)
-
-
-func _add_option(options: Array[Dictionary], label: String, enabled: bool, action: Callable) -> void:
-	options.append({"label": label, "enabled": enabled})
-	_node_actions.append(action)
 
 
 # --- Screens and input ------------------------------------------------------------
@@ -439,19 +446,19 @@ func _set_screen(new_screen: Screen) -> void:
 	match screen:
 		Screen.TOWN:
 			town.set_save_blocked(save_blocked)
-			town.show_town(save, dungeons, save_message)
+			town.show_town(save, dungeons, character_config, save_message)
 		Screen.MAP:
 			if encounter != null:
 				encounter_host.remove_child(encounter)
 				encounter.queue_free()
 				encounter = null
-			map_screen.show_map(run)
+			map_screen.show_map(run, save_message if not last_write_ok else "")
 		Screen.PAUSED:
 			overlay.show_screen("PAUSED", "Floor %d / %d — %s" % [run.floor_number(), run.floor_count(), run.current_encounter().display_name],
-				"%s\n\nUpgrades: %s" % [CONTROLS_TEXT, run.upgrade_summary()],
+				"%s\n\nUpgrades: %s\n\n%s" % [CONTROLS_TEXT, run.upgrade_summary(), CHECKPOINT_TEXT],
 				"Resume", "Abandon expedition", "Esc / P to resume   ·   abandoning counts as a defeat", ACCENT)
 		Screen.REWARD:
-			reward_overlay.show_offer(run, run.max_health(), _last_gold)
+			reward_overlay.show_offer(run, run.max_health(), run.last_fight_gold)
 
 
 ## Version plus optional CI build stamp (res://build_info.txt is written by CI, not committed).

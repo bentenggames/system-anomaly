@@ -135,11 +135,12 @@ func test_settlement_rules() -> void:
 		run.xp = 101
 		run.gold = 57
 		run.gain_upgrade(_upgrade(&"quickcast"))
-		check(Settlement.settle(save, run).is_empty(), "an expedition in progress cannot be settled")
+		var config := load("res://data/character/character_config.tres") as CharacterConfig
+		check(Settlement.settle(save, run, config).is_empty(), "an expedition in progress cannot be settled")
 		run.outcome = outcome
-		var summary := Settlement.settle(save, run)
-		check_eq([save.bank["xp"], save.bank["gold"]], cases[outcome], "banked XP and gold for outcome %d" % outcome)
+		var summary := Settlement.settle(save, run, config)
+		check_eq([save.character.total_xp, save.character.gold], cases[outcome], "banked XP and gold for outcome %d" % outcome)
 		check(not summary.is_empty() and save.history.size() == 1, "history recorded")
-		check(Settlement.settle(save, run).is_empty(), "settled exactly once")
-		check_eq([save.bank["xp"], save.bank["gold"]], cases[outcome], "no double rewards")
+		check(Settlement.settle(save, run, config).is_empty(), "settled exactly once")
+		check_eq([save.character.total_xp, save.character.gold], cases[outcome], "no double rewards")
 		check(not save.to_dict().has("upgrades"), "temporary upgrades are never banked")

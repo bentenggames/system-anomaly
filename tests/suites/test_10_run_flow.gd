@@ -28,13 +28,16 @@ func test_full_expedition_to_boss_victory() -> void:
 		previous = id
 	check(path_ok, "every step followed a map edge")
 	check_eq(main.run.visited.size(), main.run.floor_count(), "one room per floor")
-	check_eq(main.save.bank["gold"], main.run.gold, "victory banks 100% of gold")
-	check_eq(main.save.bank["xp"], main.run.xp, "victory banks 100% of XP")
-	check_eq(main.save.stats["victories"], 1, "victory counted")
+	check_eq(main.save.character.gold, main.run.gold, "victory banks 100% of gold")
+	check_eq(main.save.character.total_xp, main.run.earned_xp(), "victory banks 100% of XP (talent included)")
+	check_eq(main.save.character.stats["victories"], 1, "victory counted")
+	check(main.save.active_run == null, "the active run is cleared by settlement")
 	main.choose_option(0)
 	await physics_frames(1)
 	var reloaded := SaveService.new(main.save_path).load_save()
-	check(reloaded != null and reloaded.bank["gold"] == main.save.bank["gold"], "banked rewards persist on disk")
+	check(reloaded != null and reloaded.character.gold == main.save.character.gold, "banked rewards persist on disk")
+	check(reloaded != null and reloaded.character.level == main.save.character.level and reloaded.character.total_xp == main.save.character.total_xp, "level and XP persist on disk")
+	check(reloaded != null and reloaded.active_run == null, "no expedition left to resume")
 	check_eq(reloaded.history.size(), 1, "history persisted")
 
 
@@ -49,10 +52,10 @@ func test_extraction_banks_everything_once() -> void:
 	await _play_route(main, exit_id, true)
 	check_eq(main.run.outcome, RunState.Outcome.EXTRACTED, "left through the exit")
 	check(main.run.gold > 0, "carried gold (%d)" % main.run.gold)
-	check_eq(main.save.bank["gold"], main.run.gold, "100% of gold banked")
-	check_eq(main.save.bank["xp"], main.run.xp, "100% of XP banked")
-	check(Settlement.settle(main.save, main.run).is_empty(), "settling again does nothing")
-	check_eq(main.save.bank["gold"], main.run.gold, "no double reward")
+	check_eq(main.save.character.gold, main.run.gold, "100% of gold banked")
+	check_eq(main.save.character.total_xp, main.run.earned_xp(), "100% of XP banked")
+	check(Settlement.settle(main.save, main.run, main.character_config).is_empty(), "settling again does nothing")
+	check_eq(main.save.character.gold, main.run.gold, "no double reward")
 
 
 func test_health_carries_between_fights_with_10_percent_heal() -> void:

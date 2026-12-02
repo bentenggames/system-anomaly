@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CharacterConfig" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/character_config.gd" id="1_character_config"]
+[ext_resource type="Resource" path="res://data/talents/adventurers_instinct.tres" id="2_talent"]
+[ext_resource type="Resource" path="res://data/shop/apprentice_wand.tres" id="3_apprentice_wand"]
+[ext_resource type="Resource" path="res://data/shop/emberglass_wand.tres" id="4_emberglass_wand"]
+[ext_resource type="Resource" path="res://data/shop/burst_resonance.tres" id="5_burst_resonance"]
+[ext_resource type="Script" path="res://scripts/data/shop_item_data.gd" id="6_shop_item_data"]
+[ext_resource type="Resource" path="res://data/player/player_default.tres" id="7_player"]
+[ext_resource type="Resource" path="res://data/weapons/magic_bolt.tres" id="8_weapon"]
+[ext_resource type="Resource" path="res://data/abilities/arcane_burst.tres" id="9_ability"]
+
+[resource]
+script = ExtResource("1_character_config")
+first_level_xp = 100
+level_xp_increment = 50
+max_level = 50
+max_health_per_level = 5.0
+auto_damage_per_level = 1.0
+starting_talent = ExtResource("2_talent")
+starting_weapon = ExtResource("3_apprentice_wand")
+shop_items = Array[ExtResource("6_shop_item_data")]([ExtResource("4_emberglass_wand"), ExtResource("5_burst_resonance")])
+player_data = ExtResource("7_player")
+weapon_data = ExtResource("8_weapon")
+ability_data = ExtResource("9_ability")

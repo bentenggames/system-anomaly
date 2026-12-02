@@ -3,9 +3,10 @@
 //
 // Serves build/web locally, opens it in headless Chromium (software WebGL via
 // SwiftShader), goes town -> map -> first fight with the keyboard (Enter, 1),
-// holds movement keys, dashes, casts the active ability, pauses and resumes, takes
-// screenshots and fails on page errors, engine errors, silent audio output, a covered canvas or
-// frames that stop changing.
+// holds movement keys, dashes, casts the active ability, pauses and resumes, then
+// reloads the page and resumes the saved expedition (fight restarts from its entry
+// checkpoint). Takes screenshots and fails on page errors, engine errors, silent audio
+// output, a covered canvas, frames that stop changing or a save that did not persist.
 //
 //   node tools/web_smoke_test.cjs [build/web] [build/web-screenshots]
 //
@@ -159,6 +160,25 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     console.log(`audio: context ${audio.state}, output peak ${audio.peak.toFixed(3)}`);
     if (audio.state !== "running") problems.push(`Web Audio is "${audio.state}" after a user gesture`);
     if (audio.peak < 0.01) problems.push(`no sound reaches the speakers (peak ${audio.peak})`);
+
+    // Close and reopen: the fight-entry checkpoint must survive in the browser's
+    // storage, and the game must offer to resume it (Milestone 4).
+    await sleep(2000); // let the engine flush user:// to IndexedDB
+    const restored = page.waitForEvent("console", { predicate: (m) => m.text().includes("Save: expedition restored"), timeout: 90000 });
+    await page.reload();
+    const line = (await restored).text();
+    console.log(`after reload: ${line}`);
+    if (!line.includes("FIGHT")) problems.push(`expected the fight-entry checkpoint, got: ${line}`);
+    await sleep(2500);
+    await shot("07_resume_prompt");
+    if (frames["07_resume_prompt"].equals(frames["01_town"])) problems.push("no resume prompt after reloading");
+    await page.mouse.click(6, 714);
+    await sleep(300);
+    await page.keyboard.press("Digit1"); // resume
+    await sleep(2500);
+    await expectCanvasVisible("after resuming");
+    await shot("08_resumed_fight");
+    if (frames["07_resume_prompt"].equals(frames["08_resumed_fight"])) problems.push("pressing 1 did not resume the fight");
   } catch (err) {
     problems.push(`harness: ${err.message}`);
   }

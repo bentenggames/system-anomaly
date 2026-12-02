@@ -21,14 +21,17 @@ func _ready() -> void:
 	visible = false
 
 
-func show_map(run: RunState) -> void:
+## `warning` is shown in the status panel (e.g. a failed save).
+func show_map(run: RunState, warning: String = "") -> void:
 	_run = run
 	view.run = run
 	view.hovered = -1
 	_header.text = "%s  ·  RANK %s\nNEXT: FLOOR %d / %d" % [run.expedition.display_name.to_upper(), run.expedition.rank,
 		mini(run.visited.size() + 1, run.floor_count()), run.floor_count()]
-	_status.text = "HP %d / %d     Gold %d     XP %d\nUpgrades: %s" % [ceili(run.current_health()), roundi(run.max_health()),
+	_status.text = "Level %d     HP %d / %d     Gold %d     XP %d\nUpgrades: %s" % [run.loadout.level, ceili(run.current_health()), roundi(run.max_health()),
 		run.gold, run.xp, run.upgrade_summary()]
+	if warning != "":
+		_status.text += "\n\n" + warning
 	var first := run.available_nodes()
 	_preview.text = describe(run, first[0]) if not first.is_empty() else ""
 	visible = true
@@ -114,6 +117,6 @@ func _build() -> void:
 	_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_preview.custom_minimum_size = Vector2(360, 120)
 	side.add_child(_preview)
-	_hint = Hud._make_label("Choose a highlighted room (click, or press 1–4 from left to right). The path climbs to the Goblin King.\n\nX fight · horned elite · chest · ? mystery · $ merchant · tent rest · ^ exit", 13, MUTED)
+	_hint = Hud._make_label("Choose a highlighted room (click, or press 1–4 from left to right). The path climbs to the Goblin King.\nThe expedition is saved at the start of every room.\n\nX fight · horned elite · chest · ? mystery · $ merchant · tent rest · ^ exit", 13, MUTED)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(_hint)

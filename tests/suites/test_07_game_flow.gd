@@ -86,8 +86,10 @@ func test_death_settles_and_returns_to_town() -> void:
 	main.encounter.player.take_damage(1000.0)
 	await physics_frames(2)
 	check_eq(main.screen, GameFlow.Screen.SETTLEMENT, "settlement after death")
-	check_eq(main.save.bank["xp"], 10, "25% of 41 XP, rounded down")
-	check_eq(main.save.bank["gold"], 0, "no gold banked on death")
+	# Adventurer's Instinct: 41 XP + 10% = 45 earned (rounded down once); 25% of 45 = 11.
+	check_eq(main.run.earned_xp(), 45, "talent adds 10% once")
+	check_eq(main.save.character.total_xp, 11, "25% of the earned 45 XP, rounded down")
+	check_eq(main.save.character.gold, 0, "no gold banked on death")
 	check_eq(main.save.history.size(), 1, "history entry written")
 	check(FileAccess.file_exists(main.save_path), "save file written")
 	main.choose_option(0)
@@ -105,7 +107,7 @@ func test_abandon_counts_as_defeat() -> void:
 	main.abandon_run()
 	await physics_frames(1)
 	check_eq(main.screen, GameFlow.Screen.SETTLEMENT, "abandoning settles")
-	check_eq(main.save.stats["defeats"], 1, "counted as a defeat")
+	check_eq(main.save.character.stats["defeats"], 1, "counted as a defeat")
 
 
 func test_hud_reflects_state() -> void:

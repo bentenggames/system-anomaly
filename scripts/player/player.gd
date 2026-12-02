@@ -62,35 +62,16 @@ func _ready() -> void:
 	_refresh_cooldowns()
 
 
-## Base values and caps for every stat (upgrades add modifiers on top).
+## Base values and caps for every stat, for a level-1 character with no upgrades.
+## PlayerStats owns the formula (shared with RunState and the town's character sheet).
 func _build_stats() -> void:
-	var min_fraction := data.min_cooldown_fraction
-	stats.set_base(StatSheet.MAX_HEALTH, data.max_health)
-	stats.set_base(StatSheet.MOVE_SPEED, data.move_speed)
-	stats.set_limits(StatSheet.MOVE_SPEED, 0.0, data.max_move_speed)
-	stats.set_base(StatSheet.AUTO_DAMAGE, weapon_data.damage)
-	stats.set_base(StatSheet.ATTACK_SPEED, 1.0)
-	stats.set_limits(StatSheet.ATTACK_SPEED, 0.1, 3.0)
-	stats.set_base(StatSheet.PROJECTILE_COUNT, 1.0)
-	stats.set_limits(StatSheet.PROJECTILE_COUNT, 1.0, weapon_data.max_projectiles)
-	stats.set_base(StatSheet.PIERCE, weapon_data.pierce)
-	stats.set_limits(StatSheet.PIERCE, 0.0, 10.0)
-	stats.set_base(StatSheet.KNOCKBACK, weapon_data.knockback)
-	stats.set_base(StatSheet.CHAIN_COUNT, 0.0)
-	stats.set_limits(StatSheet.CHAIN_COUNT, 0.0, 6.0)
-	stats.set_base(StatSheet.DASH_COOLDOWN, data.dash_cooldown)
-	stats.set_limits(StatSheet.DASH_COOLDOWN, data.dash_cooldown * min_fraction, INF)
-	stats.set_base(StatSheet.ACTIVE_COOLDOWN, ability_data.cooldown)
-	stats.set_limits(StatSheet.ACTIVE_COOLDOWN, ability_data.cooldown * min_fraction, INF)
-	stats.set_base(StatSheet.ACTIVE_DAMAGE, ability_data.damage)
-	for stat in [StatSheet.BURN_DPS, StatSheet.POISON_DPS, StatSheet.KILL_EXPLOSION_DAMAGE, StatSheet.HEAL_ON_KILL, StatSheet.DASH_SHOCKWAVE_DAMAGE]:
-		stats.set_base(stat, 0.0)
+	PlayerStats.build(stats, data, weapon_data, ability_data)
 
 
-## Applies expedition upgrades and carried-over health for a new room.
+## Applies the character's permanent loadout, expedition upgrades and carried-over
+## health for a new room.
 func apply_run_state(run: RunState) -> void:
-	stats.clear_modifiers()
-	UpgradeSystem.apply(stats, run.expedition.upgrade_pool, run.stacks)
+	PlayerStats.build(stats, data, weapon_data, ability_data, run.loadout, run.expedition.upgrade_pool, run.stacks)
 	var maximum := stats.get_value(StatSheet.MAX_HEALTH)
 	var start := maximum if run.health < 0.0 else run.health
 	health.configure(maximum, minf(start + run.pending_heal, maximum))

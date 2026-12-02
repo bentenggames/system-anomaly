@@ -1,12 +1,15 @@
 extends SceneTree
-## Drives the real game and saves screenshots of key moments: town, map, room panels,
-## enemy telegraphs, reward screen, every Goblin King attack, settlement.
+## Drives the real game and saves screenshots of key moments: town (character, shop,
+## equipment), map, the resume prompt, room panels, enemy telegraphs, reward screen,
+## every Goblin King attack, settlement with a level-up.
 ## Needs a rendering display (not --headless), e.g. on Linux:
 ##
 ##   xvfb-run -a godot --path . --rendering-driver opengl3 --fixed-fps 60 \
 ##       --resolution 1280x720 -s res://tools/capture_screenshots.gd -- --out=res://build/screenshots
 ##
 ## This is a visual smoke check, not a substitute for human playtesting.
+
+const SAVE_PATH := "user://screenshot_save.json"
 
 var _out_dir := "res://build/screenshots"
 var _main: GameFlow
@@ -21,19 +24,37 @@ func _initialize() -> void:
 
 func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out_dir))
-	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate() as GameFlow
-	_main.save_path = "user://screenshot_save.json"
-	root.add_child(_main)
-	await _frames(10)
+	_remove_save()
+	await _launch()
 	await _shot("01_town")
 	_main.town.show_tab("settings")
 	await _frames(3)
 	await _shot("02_town_settings")
+	_main.save.character.gold = 400
+	_main.save.character.add_xp(180, _main.character_config)
+	_main.town.show_tab("character")
+	await _frames(3)
+	await _shot("02b_town_character")
+	_main.town.show_tab("shop")
+	await _frames(3)
+	await _shot("02c_town_shop")
+	_main.buy_item(&"emberglass_wand")
+	_main.town.show_tab("equipment")
+	await _frames(3)
+	await _shot("02d_town_equipment")
+	_main.town.show_tab("dungeons")
 
 	_main.enter_dungeon(0, 777)
 	await _frames(5)
 	_main.map_screen.view.hovered = _main.run.available_nodes()[0]
 	await _shot("03_map")
+	# Close and reopen the game: the saved expedition is offered for resuming.
+	_main.queue_free()
+	await _frames(3)
+	await _launch()
+	await _shot("03b_resume_prompt")
+	_main.choose_option(0)
+	await _frames(3)
 
 	# Room panels (positioned on matching nodes on purpose, for the screenshot only).
 	for entry: Array in [[MapNode.Type.TREASURE, &"treasure"], [MapNode.Type.MERCHANT, &"merchant"], [MapNode.Type.REST, &"rest"], [MapNode.Type.EXTRACTION, &"extraction"]]:
@@ -43,18 +64,18 @@ func _run() -> void:
 				_main.run.gold = 90
 				if entry[1] == &"rest":
 					_main.run.health = 55.0
-				_main._show_node(entry[1])
+				_main.show_node(entry[1])
 				await _frames(3)
 				await _shot("04_room_%s" % entry[1])
 				break
 	_main.run.stacks = {&"quickcast": 1, &"split_bolt": 1, &"vitality": 2}
-	_main._show_node(&"train")
+	_main.show_node(&"train")
 	await _frames(3)
 	await _shot("04_room_train")
 	_main.run.stacks = {}
 	_main.run.current_node = -1
-	_main._event = _main.run.expedition.events[0]
-	_main._show_node(&"event")
+	_main.current_event = _main.run.expedition.events[0]
+	_main.show_node(&"event")
 	await _frames(3)
 	await _shot("04_room_event")
 
@@ -103,6 +124,7 @@ func _run() -> void:
 	king.start_attack(GoblinKingController.Attack.SLAM)
 	await _seconds(king._windup_time * 0.6)
 	await _shot("11_boss_phase2_slam")
+	_main.run.xp = 320  # enough for a level-up line on the settlement screen
 	boss.take_hit(100000.0)
 	await _frames(5)
 	await _shot("12_settlement_victory")
@@ -111,9 +133,22 @@ func _run() -> void:
 	_main.town.show_tab("history")
 	await _frames(3)
 	await _shot("13_town_history")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://screenshot_save.json"))
+	_remove_save()
 	print("Screenshots written to %s" % ProjectSettings.globalize_path(_out_dir))
 	quit(0)
+
+
+func _launch() -> void:
+	_main = (load("res://scenes/main.tscn") as PackedScene).instantiate() as GameFlow
+	_main.save_path = SAVE_PATH
+	root.add_child(_main)
+	await _frames(10)
+
+
+func _remove_save() -> void:
+	for suffix in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(SAVE_PATH + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH + suffix))
 
 
 func _protect() -> void:

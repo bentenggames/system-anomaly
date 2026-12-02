@@ -91,10 +91,22 @@ static func resolve_event(run: RunState, option: EventOptionData) -> String:
 
 
 ## Merchant stock: upgrades priced by rarity, plus a healing draught (index -1 = heal).
+## The upgrades are rolled once per node and remembered, so the stock never changes
+## during the visit (or after resuming a saved expedition).
 static func merchant_stock(run: RunState) -> Array[Dictionary]:
 	var items: Array[Dictionary] = []
-	var offer := UpgradeSystem.roll_offer(run.expedition.upgrade_pool, run.stacks, run.expedition.merchant_offers,
-		run.expedition.rarity_weights, _node_rng(run, "stock"))
+	if not run.merchant_stocks.has(run.current_node):
+		var rolled := UpgradeSystem.roll_offer(run.expedition.upgrade_pool, run.stacks, run.expedition.merchant_offers,
+			run.expedition.rarity_weights, _node_rng(run, "stock"))
+		var ids: Array[StringName] = []
+		for upgrade in rolled:
+			ids.append(upgrade.id)
+		run.merchant_stocks[run.current_node] = ids
+	var offer: Array[UpgradeData] = []
+	for id: StringName in run.merchant_stocks[run.current_node]:
+		var upgrade := run.upgrade_by_id(id)
+		if upgrade != null:
+			offer.append(upgrade)
 	var sold: Array = run.sold.get(run.current_node, [])
 	for i in offer.size():
 		var upgrade := offer[i]

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ShopItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/shop_item_data.gd" id="1_shop_item_data"]
+[ext_resource type="Script" path="res://scripts/data/stat_modifier_data.gd" id="2_stat_modifier_data"]
+
+[resource]
+script = ExtResource("1_shop_item_data")
+id = &"apprentice_wand"
+display_name = "Apprentice's Wand"
+description = "A plain training wand. No bonus."
+kind = 0
+price = 0
+modifiers = Array[ExtResource("2_stat_modifier_data")]([])

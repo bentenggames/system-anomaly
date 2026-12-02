@@ -14,6 +14,58 @@ static func make_main(suite: TestSuite, save_path: String = "") -> GameFlow:
 	return main
 
 
+## Simulates closing and reopening the game: frees `main` and starts a new one on the
+## same save file (the save on disk is all that survives).
+static func relaunch(suite: TestSuite, main: GameFlow) -> GameFlow:
+	var path := main.save_path
+	var legacy := main.legacy_save_path
+	main.queue_free()
+	await suite.physics_frames(2)
+	var fresh := (load(MAIN_SCENE) as PackedScene).instantiate() as GameFlow
+	fresh.save_path = path
+	fresh.legacy_save_path = legacy
+	suite.add_node(fresh)
+	await suite.physics_frames(1)
+	return fresh
+
+
+## Walks the map (winning fights, taking the first reward, resolving rooms with
+## advance()) until the player stands in room `target`. Returns false if it got stuck.
+static func walk_to(main: GameFlow, suite: TestSuite, target: int) -> bool:
+	for step in 100:
+		if main.run == null or main.run.outcome != RunState.Outcome.IN_PROGRESS:
+			return false
+		if main.run.current_node == target and main.screen != GameFlow.Screen.MAP:
+			return true
+		var next := -1
+		if main.screen == GameFlow.Screen.MAP:
+			var path := path_to(main.run, target)
+			if path.is_empty():
+				return false
+			next = path[0]
+		await advance(main, suite, next)
+		await suite.physics_frames(1)
+	return false
+
+
+## First expedition seed (from `start`) whose map has a room of `type`, and that room.
+static func seed_with(dungeon: ExpeditionData, type: MapNode.Type, start: int = 1) -> Vector2i:
+	for s in range(start, start + 200):
+		var map := MapGenerator.generate(dungeon, s)
+		for n in map.nodes:
+			if n.type == type:
+				return Vector2i(s, n.id)
+	return Vector2i(-1, -1)
+
+
+## The save file's active run as written on disk (null if none or unreadable).
+static func saved_run(path: String) -> Variant:
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+		return null
+	return json.data.get("active_run")
+
+
 static func press_key(tree: SceneTree, key: Key) -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventKey.new()

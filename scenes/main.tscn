@@ -11,10 +11,12 @@
 [ext_resource type="Script" path="res://scripts/ui/town_screen.gd" id="9_town"]
 [ext_resource type="Script" path="res://scripts/ui/map_screen.gd" id="10_map"]
 [ext_resource type="Script" path="res://scripts/ui/choice_panel.gd" id="11_choice"]
+[ext_resource type="Resource" path="res://data/character/character_config.tres" id="12_character"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
 dungeons = Array[ExtResource("8_expedition_script")]([ExtResource("7_expedition")])
+character_config = ExtResource("12_character")
 encounter_scene = ExtResource("2_encounter")
 
 [node name="EncounterHost" type="Node2D" parent="."]

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ShopItemData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/shop_item_data.gd" id="1_shop_item_data"]
+[ext_resource type="Script" path="res://scripts/data/stat_modifier_data.gd" id="2_stat_modifier_data"]
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("2_stat_modifier_data")
+stat = &"auto_damage"
+flat = 2.0
+percent = 0.0
+
+[resource]
+script = ExtResource("1_shop_item_data")
+id = &"emberglass_wand"
+display_name = "Emberglass Wand"
+description = "+2 Magic Bolt damage (10 → 12 at level 1)."
+kind = 0
+price = 150
+modifiers = Array[ExtResource("2_stat_modifier_data")]([SubResource("Resource_1")])

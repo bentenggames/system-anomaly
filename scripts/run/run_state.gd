@@ -3,14 +3,22 @@ extends RefCounted
 ## One expedition (temporary): the generated map, position, carried-over health,
 ## upgrade stacks, unbanked XP/gold, a per-node log and pending choices. Owned by the
 ## game flow controller; combat entities only read it. Banking happens once, in
-## Settlement. Nothing here is permanent progression.
+## Settlement. Nothing here is permanent progression: the character's level, talent
+## and items arrive as a read-only Loadout snapshot taken when the expedition starts.
+## RunSerializer saves it at every checkpoint so the expedition can be resumed.
 
 enum Outcome { IN_PROGRESS, VICTORY, EXTRACTED, DEFEAT }
+## Where a resumed expedition continues (the last safe checkpoint):
+##   MAP: choosing the next room. FIGHT: at the start of the current fight (it restarts).
+##   REWARD: a won fight's upgrade offer is waiting. ROOM: inside an unresolved room.
+enum Phase { MAP, FIGHT, REWARD, ROOM }
 
 const DEFAULT_PLAYER_DATA := "res://data/player/player_default.tres"
 
 var expedition: ExpeditionData
 var player_data: PlayerData
+## The character's permanent bonuses, fixed for the whole expedition.
+var loadout: Loadout
 var seed: int
 ## Unique per expedition; settlement is applied at most once per id.
 var run_id: String
@@ -29,6 +37,9 @@ var kills: int = 0
 var time: float = 0.0
 var fights_won: int = 0
 var outcome: Outcome = Outcome.IN_PROGRESS
+var phase: Phase = Phase.MAP
+## Gold from the last won fight (shown again if the reward screen is resumed).
+var last_fight_gold: int = 0
 ## Healing granted by upgrades (Vitality), applied when the next fight starts.
 var pending_heal: float = 0.0
 ## Upgrade offer shown after a fight. Kept until chosen: never rerolled.
@@ -39,14 +50,19 @@ var picks: Array[StringName] = []
 var log: Array[Dictionary] = []
 ## Merchant purchases per node id (indices of sold-out items).
 var sold: Dictionary = {}
+## Merchant stock per node id (upgrade ids), rolled once on the first visit so buying
+## an upgrade's last level cannot change what the merchant offers.
+var merchant_stocks: Dictionary = {}
 
 
-func _init(p_expedition: ExpeditionData, p_seed: int, p_player_data: PlayerData = null) -> void:
+## `p_map` is given when a saved expedition is restored; otherwise the map is generated.
+func _init(p_expedition: ExpeditionData, p_seed: int, p_player_data: PlayerData = null, p_loadout: Loadout = null, p_map: DungeonMap = null) -> void:
 	expedition = p_expedition
 	seed = p_seed
 	player_data = p_player_data if p_player_data != null else load(DEFAULT_PLAYER_DATA) as PlayerData
+	loadout = p_loadout if p_loadout != null else Loadout.new()
 	run_id = "%s-%d-%d" % [expedition.id, seed, Time.get_ticks_usec()]
-	map = MapGenerator.generate(expedition, seed)
+	map = p_map if p_map != null else MapGenerator.generate(expedition, seed)
 
 
 func current() -> MapNode:
@@ -73,7 +89,13 @@ func select(id: int) -> bool:
 	current_node = id
 	visited.append(id)
 	pending_offer = []
+	phase = Phase.FIGHT if current().is_fight() else Phase.ROOM
 	return true
+
+
+## The current room is finished; the next step is choosing a room on the map.
+func complete_node() -> void:
+	phase = Phase.MAP
 
 
 func current_encounter() -> EncounterData:
@@ -99,12 +121,24 @@ func stacks_of(upgrade_id: StringName) -> int:
 	return stacks.get(upgrade_id, 0)
 
 
-## Max health with current upgrades (same StatSheet maths the player uses).
+## Max health with the loadout and current upgrades (same PlayerStats maths as the player).
 func max_health() -> float:
 	var sheet := StatSheet.new()
-	sheet.set_base(StatSheet.MAX_HEALTH, player_data.max_health)
-	UpgradeSystem.apply(sheet, expedition.upgrade_pool, stacks)
+	PlayerStats.build(sheet, player_data, null, null, loadout, expedition.upgrade_pool, stacks)
 	return sheet.get_value(StatSheet.MAX_HEALTH)
+
+
+## XP this expedition is worth: collected XP plus the talent bonus, applied once to
+## the total and rounded down. Settlement banks this (all of it, or 25% on a defeat).
+func earned_xp() -> int:
+	return floori(xp * (1.0 + loadout.xp_bonus()) + 0.000001)
+
+
+func upgrade_by_id(id: StringName) -> UpgradeData:
+	for upgrade in expedition.upgrade_pool:
+		if upgrade.id == id:
+			return upgrade
+	return null
 
 
 func current_health() -> float:
