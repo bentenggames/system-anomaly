@@ -82,7 +82,38 @@ Use `user://` not project directory. One versioned JSON save envelope for the pr
 - Boss telegraphs are readable and all starter builds can win without relying on random luck.
 
 ## Working agreement for Claude
-Read this file at the start of each coding session. Inspect existing repository and git status before modifying anything. Do not overwrite unrelated user work or introduce large dependencies without approval. Follow the next incomplete milestone, not the entire roadmap at once. Keep code readable and typed; do not add speculative systems. Run available headless checks/tests and report exact commands, results, and limitations; never claim playtesting if not performed. If Godot is unavailable, still create valid project files and describe how to run locally. Maintain a short `DEVLOG.md` with decisions, completed features, known bugs, and next steps. Update this memory file only for actual agreed design changes, not unapproved scope expansion. Commit only if requested.
+Read this file at the start of each coding session, then `PROJECT_STATUS.md`, `docs/DECISIONS.md` (approvals, decisions, rejected approaches) and the latest `DEVLOG.md` entries. Inspect existing repository and git status before modifying anything. Do not overwrite unrelated user work or introduce large dependencies without approval. Follow the next incomplete milestone, not the entire roadmap at once. Keep code readable and typed; do not add speculative systems. Run available headless checks/tests and report exact commands, results, and limitations; never claim playtesting if not performed. If Godot is unavailable, still create valid project files and describe how to run locally. Maintain a short `DEVLOG.md` with decisions, completed features, known bugs, and next steps. Update this memory file only for actual agreed design changes, not unapproved scope expansion. Commit and push completed work to the milestone branch as the handoff protocol requires; never merge into `main` without the director's explicit approval.
+
+## Permanent technical decisions (details and rejected alternatives in `docs/DECISIONS.md`)
+- **Roles and branches:**
+  - The user is the game director: they approve milestones, playtest, and decide balance changes. Claude is lead developer.
+  - One branch per milestone (`claude/milestone-N`). `main` is the stable branch, changed only by an approved merge through a pull request.
+- **Builds and verification:**
+  - Every push to `main` or `claude/**` runs CI (`.github/workflows/web.yml`) and publishes to the `gh-pages` branch: `main` goes to the site root, other branches to `branches/<branch-with-dashes>/`.
+  - The cloud container cannot open `github.io`. Verify a deployment by smoke-testing the files on `gh-pages` and checking the commit stamp in `index.pck`.
+- **Web export:** single-threaded (GitHub Pages cannot send COOP/COEP headers), GL Compatibility renderer, **stream audio playback** (`audio/general/default_playback_type.web=0`). Sample playback was silent.
+- **Rendering:** placeholder art is rasterized once into cached textures and drawn as `Sprite2D`s; the arena floor is baked into one texture. Do not return to per-entity `_draw()` (it caused severe browser lag). Position nodes before `add_child` (`NodeUtils.add_at`).
+- **Data:**
+  - All tuning lives in typed Resources under `data/`.
+  - All stats go through `StatSheet`: (base + flat) × (1 + percent), then clamped.
+  - Cooldown reductions have a 50% floor.
+  - Movement speed is capped at 320 px/s.
+- **Map:**
+  - Seeded DAG built from non-crossing lattice paths, `GENERATOR_VERSION` 1. Bump the version on any generation change.
+  - Each room has its own seed, which drives the fight, offers, events, treasure and merchant stock. Rewards are never rerolled.
+- **Saves:**
+  - One JSON envelope, `SaveData.SCHEMA_VERSION` 1: temp file → rename, `.bak`.
+  - A corrupt save blocks writes; it is never silently overwritten.
+  - Settlement is applied once per run ID.
+  - `active_run` stays null until Milestone 4.
+- **Audio:** procedural only (`SfxSynth`, `MusicBuilder`, autoload `Audio`), with buses Master, Music and SFX. Ask the director before downloading any third-party asset pack.
+- **Balance policy:**
+  - Report proposed nerfs or buffs with evidence; never apply them automatically. Prefer buffing weak options to nerfing strong ones.
+  - Enjoyable human play beats equal statistics. Rare upgrades and clever combinations may feel exceptionally powerful.
+  - The Milestone 2 upgrade values are the approved baseline.
+- **Honesty:**
+  - Bot runs, screenshots and smoke tests are automated checks, not playtests.
+  - Audio cannot be heard in the cloud container: report measured output only.
 
 ## Development Handoff Protocol
 The director shares handoff reports with a separate game design advisor who has no access to the coding session or the repository, so every report must be self-contained.
@@ -101,4 +132,11 @@ For minor changes and balance adjustments, write a shorter report covering the c
 Never omit failed tests, unverified functionality, or deviations from the established design. Always distinguish implemented, tested, deployed and human-playtested functionality.
 
 ## Current status
-Milestones 1 and 2 are merged into `main` (stable build at https://bentenggames.github.io/system-anomaly/). Milestone 3 (town hub, seeded branching map with elites/treasure/events/merchants/rest/extraction, settlement and a minimal save of banked rewards, history and settings, procedural audio) is playable on branch `claude/milestone-3` (dev build at `/branches/claude-milestone-3/`). It is not merged and awaits the director's playtest; the handoff report is `docs/handoffs/2026-12-02-milestone-3.md`. Do not start Milestone 4 until the director approves. Pending director decisions are listed in the latest `DEVLOG.md` entry (including 7 floors per route vs. the 4–6 nodes above). Read `DEVLOG.md` first. Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`. Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit user direction.
+See `PROJECT_STATUS.md` for details.
+- Milestones 1 and 2 are merged into `main` (stable build https://bentenggames.github.io/system-anomaly/, Milestone 2, no audio).
+- Milestone 3 is implemented, tested and deployed on `claude/milestone-3` (dev build at `/branches/claude-milestone-3/`): town hub, seeded branching map with elites, treasure, events, merchants, rest and extraction; settlement; minimal save of banked rewards, history and settings; procedural audio.
+- Milestone 3 is **not merged** and awaits the director's playtest. Do not start Milestone 4 until the director approves.
+- Pending decisions D1–D6 are listed in `PROJECT_STATUS.md`. They include 7 rooms per route vs the 4–6 nodes above, which is deliberately unchanged here until the director decides.
+- Latest handoff report: `docs/handoffs/2026-12-02-milestone-3-session-handoff.md`.
+- Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`.
+- Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit director direction.

@@ -2,7 +2,14 @@
 
 An original single-player, top-down 2D fantasy action RPG with survivors-style combat,
 branching roguelite expeditions and a persistent adventurer. Built with **Godot 4.7.2**
-and typed GDScript. Design source of truth: [`CLAUDE.md`](CLAUDE.md).
+and typed GDScript.
+
+Project documents:
+- Design source of truth: [`CLAUDE.md`](CLAUDE.md)
+- Current status and next steps: [`PROJECT_STATUS.md`](PROJECT_STATUS.md)
+- Approvals, decisions and rejected approaches: [`docs/DECISIONS.md`](docs/DECISIONS.md)
+- History: [`DEVLOG.md`](DEVLOG.md)
+- Handoff reports: [`docs/handoffs/`](docs/handoffs/) (format: [`HANDOFF_TEMPLATE.md`](HANDOFF_TEMPLATE.md))
 
 **Current status: Milestone 3 in progress on `claude/milestone-3` (playable, awaiting playtest).**
 Start in the town of Emberwatch, enter Goblin Caverns (rank F) and climb a seeded,

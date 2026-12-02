@@ -3,6 +3,27 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Session-continuity documentation (no gameplay changes)
+
+The director asked that the repository alone be enough for a fresh session to continue.
+
+**Added:**
+- `PROJECT_STATUS.md`: current state, active systems, pending decisions D1–D6, outstanding tasks, known issues, technical debt, the next milestone, and how to verify a deployment.
+- `docs/DECISIONS.md`: every director approval and piece of feedback so far, permanent technical decisions, accepted developer decisions, rejected approaches with reasons, and working conventions.
+
+**Updated:**
+- `CLAUDE.md`: reading order for new sessions; a "Permanent technical decisions" section; working agreement aligned with the handoff protocol (commit and push to the milestone branch; never merge without approval); current status.
+- `HANDOFF_TEMPLATE.md`: update `PROJECT_STATUS.md` and `docs/DECISIONS.md` before each report; list rejected approaches, the exact commands run, and the build stamp checked.
+- `README.md`: links to the project documents.
+
+**Report:** comprehensive handoff report at `docs/handoffs/2026-12-02-milestone-3-session-handoff.md`. It supersedes the earlier Milestone 3 report by including the audio fix and the Train descriptions.
+
+**Recorded here for the first time:**
+- **Cloud environment:** the "system-anomaly" environment's setup script (`tools/install_godot.py --web-templates`) was verified working after a container restart. The Milestone 1 entry said it had not yet run as a real session setup.
+- **Live URL:** the container cannot reach `github.io` (proxy refusal), so the live URL is never opened. Deployments are verified on the `gh-pages` files instead.
+
+**No game code changed.** The deployed game is still `6a87a9a`; later commits are documentation only.
+
 ## 2026-12-02 — Fix: no sound in the browser; upgrade descriptions when training
 
 **Director report: "there is no sound".**
