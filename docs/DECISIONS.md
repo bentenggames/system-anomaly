@@ -20,7 +20,7 @@ This is the permanent record of the director's approvals, technical decisions an
 | 2026-12-02 | Asked for the Development Handoff Protocol and the handoff template (now in `CLAUDE.md`). |
 | 2026-12-02 | Reported "when upgrading a skill it should show descriptions" (implemented), and "there is no sound" (browser audio fixed). Response: "okay good". |
 | 2026-12-02 | **Playtested Milestone 3: "its good".** Approved merging Milestone 3 into `main`. **Accepted D1–D6**: 7 rooms per route; quitting mid-expedition discards the run until Milestone 4; banked XP and gold unused until Milestone 4; elite rewards = rarer offers plus gold; rest = heal 35% or train; procedural audio. |
-| 2026-12-02 | Balance proposals: the director chose "apply some" but has not said which. **None are applied yet.** The Goblin King is still 1,100 HP. |
+| 2026-12-02 | Balance after the playtest: **Goblin King health 1,100 → 1,500.** The director asked for 2,200, then 1,800, then settled on 1,500, and said no re-measurement is needed. The other proposals were not applied. Branch `claude/goblin-king-hp`, not yet merged. |
 
 ## 2. Permanent technical decisions
 
@@ -90,6 +90,7 @@ This is the permanent record of the director's approvals, technical decisions an
 | Web "sample" audio playback (the Godot 4.7 web default) | Total silence in the browser | Stream playback |
 | A browser test that only checks the AudioContext state | It passed while the game was silent | The smoke test measures real output (peak ≥ 0.01) through an analyser |
 | Keeping the R-key restart in the expedition flow | Conflicts with run settlement; restarting mid-run would dodge death rules | New runs start from town; the pause menu "Abandon" counts as death |
+| Switching git branches in the working tree while a bot or performance run is in progress | The running Godot process reads project files from disk, so results mix both branches (it happened once; the run was discarded) | Use a separate worktree, or wait for the run to finish |
 | Verifying the live `github.io` URL from the cloud container | The container's network policy blocks `github.io` | Verify by running the smoke test on the exact files in the `gh-pages` branch, and check the build stamp |
 
 ## 5. Working conventions
