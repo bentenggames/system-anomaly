@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="MysteryEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/mystery_event_data.gd" id="1_mystery_event_data"]
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="2_event_option_data"]
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("2_event_option_data")
+label = "Bet"
+hint = "50% chance to win 50 gold"
+gold_cost = 20
+chance = 0.5
+result_text = "Lucky roll! The goblins grumble and pay up."
+gold = 50
+health = 0.0
+heal_fraction = 0.0
+upgrade_tier = 0
+fail_text = "Snake eyes. They cackle as they pocket your coins."
+fail_gold = 0
+fail_health = 0.0
+
+[sub_resource type="Resource" id="Resource_2"]
+script = ExtResource("2_event_option_data")
+label = "Walk away"
+hint = ""
+gold_cost = 0
+chance = 1.0
+result_text = "The goblins jeer as you leave."
+gold = 0
+health = 0.0
+heal_fraction = 0.0
+upgrade_tier = 0
+fail_text = ""
+fail_gold = 0
+fail_health = 0.0
+
+[resource]
+script = ExtResource("1_mystery_event_data")
+id = &"goblin_dice"
+title = "Goblin Dice"
+text = "Three goblins are gambling with bone dice. They wave you over, grinning."
+options = Array[ExtResource("2_event_option_data")]([SubResource("Resource_1"), SubResource("Resource_2")])

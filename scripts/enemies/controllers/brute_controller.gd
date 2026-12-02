@@ -37,6 +37,7 @@ func physics_update(delta: float) -> void:
 				var dist := enemy.global_position.distance_to(target.global_position)
 				if dist <= cfg.trigger_range and enemy.is_on_screen() and enemy.context.is_on_screen(target.global_position):
 					charge_dir = enemy.global_position.direction_to(target.global_position)
+					Sfx.play(&"telegraph", 0.8)
 					_enter(Phase.WINDUP)
 		Phase.WINDUP:
 			enemy.move_with(Vector2.ZERO, delta)

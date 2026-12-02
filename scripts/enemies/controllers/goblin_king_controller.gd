@@ -106,6 +106,7 @@ func start_attack(next: Attack) -> void:
 	attack = next
 	last_attack = next
 	attacks_started += 1
+	Sfx.play(&"telegraph", 0.7)
 	match next:
 		Attack.CHARGE:
 			charges_left = 1 if stage == 2 else 0
@@ -155,6 +156,7 @@ func _begin_action() -> void:
 			_charge_from = enemy.global_position
 			charge_hit_wall = false
 			enemy.set_charging(true)
+			Sfx.play(&"boss_charge")
 			_enter(Phase.ACTION)
 		Attack.VOLLEY:
 			_fire_ring(0)
@@ -167,6 +169,7 @@ func _begin_action() -> void:
 			_detonate_slams()
 			_finish_attack(cfg.slam_recovery)
 		Attack.SUMMON:
+			Sfx.play(&"boss_summon")
 			_summon()
 			summon_cooldown_left = cfg.summon_cooldown.y if stage == 2 else cfg.summon_cooldown.x
 			_finish_attack(cfg.summon_recovery)
@@ -203,6 +206,7 @@ func _finish_attack(recovery: float) -> void:
 
 func _start_roar() -> void:
 	_enter(Phase.ROAR)
+	Sfx.play(&"boss_roar")
 	Fx.ring(enemy.context.effects_layer, enemy.global_position, DANGER, enemy.get_body_radius(), 260.0, 0.6, 6.0)
 	if is_instance_valid(enemy.target):
 		enemy.target.camera.shake(0.5)
@@ -240,6 +244,7 @@ func volley_angles(ring: int) -> PackedFloat32Array:
 
 
 func _fire_ring(ring: int) -> void:
+	Sfx.play(&"boss_volley")
 	var origin := enemy.global_position
 	for angle in volley_angles(ring):
 		var dir := Vector2.from_angle(angle)
@@ -264,6 +269,7 @@ func _pick_slam_points() -> PackedVector2Array:
 
 
 func _detonate_slams() -> void:
+	Sfx.play(&"boss_slam")
 	var target := enemy.target
 	for p in slam_points:
 		Fx.ring(enemy.context.effects_layer, p, DANGER, cfg.slam_radius * 0.4, cfg.slam_radius, 0.3, 5.0, true)

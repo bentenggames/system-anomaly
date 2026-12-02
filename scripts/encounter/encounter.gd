@@ -130,6 +130,7 @@ func is_running() -> bool:
 func _on_enemy_died(enemy: Enemy) -> void:
 	alive_enemies -= 1
 	_alive_by_id[enemy.data.id] = _alive_by_id.get(enemy.data.id, 1) - 1
+	Sfx.play(&"enemy_death", 0.8 if enemy.data.body_radius > 18.0 else 1.0)
 	Fx.ring(effects_layer, enemy.global_position, enemy.data.body_color, 6.0, enemy.get_body_radius() * 2.0, 0.3, 3.0)
 	if result != Result.NONE:
 		return
@@ -168,8 +169,10 @@ func _on_enemy_damaged(enemy: Enemy, amount: float, source: StringName) -> void:
 	var color: Color = DAMAGE_COLORS.get(source, Color.WHITE)
 	if enemy.is_vulnerable():
 		color = VULNERABLE_COLOR
-	var size := 12 if source == &"burn" or source == &"poison" else 14
-	Fx.text(effects_layer, at, str(maxi(roundi(amount), 1)), color, size)
+	var dot := source == &"burn" or source == &"poison"
+	Fx.text(effects_layer, at, str(maxi(roundi(amount), 1)), color, 12 if dot else 14)
+	if not dot:
+		Sfx.play(&"hit")
 
 
 func _drop_xp(at: Vector2, value: int) -> void:

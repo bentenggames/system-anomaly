@@ -64,6 +64,7 @@ func try_activate(world_point: Vector2) -> bool:
 		if projectile != null and projectile.global_position.distance_to(center) <= data.radius:
 			projectile.destroy(effects_parent)
 	cooldown.start()
+	Sfx.play(&"burst")
 	Fx.ring(effects_parent, center, data.color, data.radius * 0.3, data.radius, 0.35, 4.0, true)
 	Fx.ring(effects_parent, center, Color.WHITE, 4.0, data.radius * 0.6, 0.2, 2.0)
 	_player.camera.shake(0.3)

@@ -1,125 +1,104 @@
 extends TestSuite
-## Expedition flow: room -> reward -> next room -> ... -> boss -> result.
-
-const MAIN_SCENE := "res://scenes/main.tscn"
+## Whole expeditions through the real flow: routes, rooms, extraction, boss, saves.
 
 
-func make_main() -> GameFlow:
-	var main := (load(MAIN_SCENE) as PackedScene).instantiate() as GameFlow
-	add_node(main)
-	return main
+func _play_route(main: GameFlow, target: int = -1, extract: bool = false, max_steps: int = 200) -> void:
+	for step in max_steps:
+		if main.screen == GameFlow.Screen.SETTLEMENT:
+			return
+		var next := -1
+		if main.screen == GameFlow.Screen.MAP and target >= 0:
+			var path := FlowDriver.path_to(main.run, target)
+			next = path[0] if not path.is_empty() else -1
+		await FlowDriver.advance(main, self, next, extract)
+		await physics_frames(1)
 
 
-func press_key(key: Key) -> void:
-	for pressed: bool in [true, false]:
-		var event := InputEventKey.new()
-		event.physical_keycode = key
-		event.pressed = pressed
-		tree.root.push_input(event)
+func test_full_expedition_to_boss_victory() -> void:
+	var main := FlowDriver.make_main(self)
+	main.enter_dungeon(0, 777)
+	var path_ok := true
+	var previous := -1
+	await _play_route(main)
+	check_eq(main.screen, GameFlow.Screen.SETTLEMENT, "expedition ended")
+	check_eq(main.run.outcome, RunState.Outcome.VICTORY, "beat the Goblin King")
+	for id in main.run.visited:
+		if previous >= 0 and not id in main.run.map.node(previous).next:
+			path_ok = false
+		previous = id
+	check(path_ok, "every step followed a map edge")
+	check_eq(main.run.visited.size(), main.run.floor_count(), "one room per floor")
+	check_eq(main.save.bank["gold"], main.run.gold, "victory banks 100% of gold")
+	check_eq(main.save.bank["xp"], main.run.xp, "victory banks 100% of XP")
+	check_eq(main.save.stats["victories"], 1, "victory counted")
+	main.choose_option(0)
+	await physics_frames(1)
+	var reloaded := SaveService.new(main.save_path).load_save()
+	check(reloaded != null and reloaded.bank["gold"] == main.save.bank["gold"], "banked rewards persist on disk")
+	check_eq(reloaded.history.size(), 1, "history persisted")
 
 
-## Ends the current room as a win on the next physics step.
-func win_room(main: GameFlow) -> void:
-	main.encounter.player.debug_invulnerable = true
-	main.encounter.elapsed = main.encounter.data.duration
+func test_extraction_banks_everything_once() -> void:
+	var main := FlowDriver.make_main(self)
+	main.enter_dungeon(0, 31337)
+	var exit_id := -1
+	for n in main.run.map.nodes:
+		if n.type == MapNode.Type.EXTRACTION:
+			exit_id = n.id
+			break
+	await _play_route(main, exit_id, true)
+	check_eq(main.run.outcome, RunState.Outcome.EXTRACTED, "left through the exit")
+	check(main.run.gold > 0, "carried gold (%d)" % main.run.gold)
+	check_eq(main.save.bank["gold"], main.run.gold, "100% of gold banked")
+	check_eq(main.save.bank["xp"], main.run.xp, "100% of XP banked")
+	check(Settlement.settle(main.save, main.run).is_empty(), "settling again does nothing")
+	check_eq(main.save.bank["gold"], main.run.gold, "no double reward")
 
 
-func _find(main: GameFlow, id: StringName) -> UpgradeData:
-	for upgrade in main.expedition.upgrade_pool:
-		if upgrade.id == id:
-			return upgrade
-	return null
-
-
-func test_clearing_a_room_offers_three_upgrades() -> void:
-	var main := make_main()
-	main.begin()
-	await simulate(0.2)
-	win_room(main)
-	await physics_frames(2)
-	check_eq(main.screen, GameFlow.Screen.REWARD, "reward screen after a cleared room")
-	check(tree.paused, "combat paused while choosing")
-	check_eq(main.reward_overlay.card_count(), 3, "three cards")
-	var offer := main.run.get_offer()
-	press_key(KEY_2)
-	await physics_frames(2)
-	check_eq(main.screen, GameFlow.Screen.PLAYING, "choosing starts the next room")
-	check_eq(main.run.room_index, 1, "advanced to room 2")
-	check_eq(main.encounter.data, main.expedition.encounters[1], "room 2 data loaded")
-	check_eq(main.run.stacks_of(offer[1].id), 1, "the second card's upgrade was taken")
-	check(main.hud.get_room_text().begins_with("ROOM 2/5"), "HUD shows the room (%s)" % main.hud.get_room_text())
-
-
-func test_health_carries_over_with_partial_heal() -> void:
-	var main := make_main()
-	main.begin()
+func test_health_carries_between_fights_with_10_percent_heal() -> void:
+	var main := FlowDriver.make_main(self)
+	main.enter_dungeon(0, 99)
+	main.select_node(main.run.available_nodes()[0])
+	await physics_frames(1)
 	main.encounter.player.take_damage(50.0)
-	await simulate(0.1)
-	win_room(main)
-	await physics_frames(2)
-	check_near(main.run.health, 70.0, 0.01, "50 left + 20% of 100 restored")
+	await FlowDriver.advance(main, self)
+	check_near(main.run.health, 60.0, 0.01, "50 left + 10% of 100")
+
+
+func test_upgrades_carry_to_the_next_fight_and_reset_after() -> void:
+	var main := FlowDriver.make_main(self)
+	main.enter_dungeon(0, 4242)
+	main.select_node(main.run.available_nodes()[0])
+	await physics_frames(1)
+	var split: UpgradeData
+	for upgrade in main.run.expedition.upgrade_pool:
+		if upgrade.id == &"split_bolt":
+			split = upgrade
+	main.run.pending_offer = [split]
+	await FlowDriver.advance(main, self)
 	main.choose_upgrade(0)
 	await physics_frames(1)
-	var expected := minf(70.0 + main.run.stacks_of(&"vitality") * 25.0, main.encounter.player.health.max_health)
-	check_near(main.encounter.player.health.current, expected, 0.01, "next room starts with the carried health")
-
-
-func test_chosen_upgrade_is_active_in_the_next_room() -> void:
-	var main := make_main()
-	main.begin()
-	await simulate(0.1)
-	main.run.pending_offer = [_find(main, &"split_bolt"), _find(main, &"ignite"), _find(main, &"quickcast")]
-	win_room(main)
-	await physics_frames(2)
-	main.choose_upgrade(0)
-	await physics_frames(1)
-	check_eq(main.encounter.player.stats.get_int(StatSheet.PROJECTILE_COUNT), 2, "Split Bolt applied to the new room's player")
-	check_eq(main.run.pending_offer.size(), 0, "offer consumed")
-
-
-func test_boss_victory_completes_the_expedition() -> void:
-	var main := make_main()
-	main.begin()
-	main.jump_to_room(main.run.room_count() - 1)
-	await physics_frames(2)
-	check(main.encounter.is_boss_room(), "last room is the boss room")
-	check(main.hud.is_boss_bar_visible(), "boss bar shown")
-	main.encounter.player.debug_invulnerable = true
-	main.encounter.boss.activate_now()
-	main.encounter.boss.take_hit(100000.0)
-	await physics_frames(2)
-	check_eq(main.screen, GameFlow.Screen.RESULT, "result screen")
-	check_eq(main.run_result, Encounter.Result.VICTORY, "run won")
-	check_eq(main.overlay.get_title(), "EXPEDITION COMPLETE", "victory title")
-
-
-func test_defeat_ends_run_and_restart_clears_temporary_upgrades() -> void:
-	var main := make_main()
-	main.begin()
-	await simulate(0.1)
-	win_room(main)
-	await physics_frames(2)
-	main.choose_upgrade(0)
-	await physics_frames(1)
-	check_eq(main.run.owned().size(), 1, "one upgrade owned")
-	main.encounter.player.debug_invulnerable = false
-	main.encounter.player.take_damage(1000.0)
-	await physics_frames(2)
-	check_eq(main.screen, GameFlow.Screen.RESULT, "defeat ends the run")
-	check_eq(main.overlay.get_title(), "DEFEATED", "defeat title")
-	press_key(KEY_R)
-	await physics_frames(2)
-	check_eq(main.screen, GameFlow.Screen.PLAYING, "R starts a new run")
-	check_eq(main.run.room_index, 0, "back to room 1")
-	check_eq(main.run.owned().size(), 0, "temporary upgrades are gone")
-	check_eq(main.encounter.player.stats.get_int(StatSheet.PROJECTILE_COUNT), 1, "player stats back to base")
+	# Walk until the next fight starts.
+	for i in 20:
+		if main.screen == GameFlow.Screen.PLAYING:
+			break
+		await FlowDriver.advance(main, self)
+		await physics_frames(1)
+	if check_eq(main.screen, GameFlow.Screen.PLAYING, "reached another fight"):
+		check(main.encounter.player.stats.get_int(StatSheet.PROJECTILE_COUNT) >= 2, "Split Bolt active in the next fight")
+	main.set_paused(true)
+	main.abandon_run()
+	main.choose_option(0)
+	main.enter_dungeon(0, 5)
+	check_eq(main.run.owned().size(), 0, "a new expedition starts without upgrades")
 
 
 func test_reward_keys_ignored_during_combat() -> void:
-	var main := make_main()
-	main.begin()
+	var main := FlowDriver.make_main(self)
+	main.enter_dungeon(0, 8)
+	main.select_node(main.run.available_nodes()[0])
 	await simulate(0.1)
-	press_key(KEY_1)
+	FlowDriver.press_key(tree, KEY_1)
 	await physics_frames(2)
-	check_eq(main.run.room_index, 0, "number keys do nothing while fighting")
-	check_eq(main.run.owned().size(), 0, "no upgrade taken")
+	check_eq(main.screen, GameFlow.Screen.PLAYING, "number keys do nothing while fighting")
+	check_eq(main.run.picks.size(), 0, "no upgrade taken")

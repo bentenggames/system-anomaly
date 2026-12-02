@@ -76,6 +76,7 @@ func fire_at(target: Enemy) -> void:
 		var projectile := data.projectile_scene.instantiate() as Projectile
 		projectile.setup(bolt_dir, get_damage(), data, self, stats.get_int(StatSheet.PIERCE), stats.get_value(StatSheet.KNOCKBACK))
 		NodeUtils.add_at(projectile_parent, projectile, origin + bolt_dir * SPAWN_OFFSET)
+	Sfx.play(&"bolt")
 	fired.emit(direction)
 
 

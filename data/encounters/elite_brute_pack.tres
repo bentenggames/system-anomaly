@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/encounter_data.gd" id="1_encounter_data"]
+[ext_resource type="Resource" path="res://data/enemies/chaser.tres" id="2_chaser"]
+[ext_resource type="Script" path="res://scripts/data/spawn_entry.gd" id="3_spawn_entry"]
+[ext_resource type="Resource" path="res://data/enemies/brute.tres" id="4_brute"]
+[ext_resource type="Resource" path="res://data/enemies/archer.tres" id="5_archer"]
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("3_spawn_entry")
+enemy = ExtResource("2_chaser")
+weight = 2.0
+unlock_time = 0.0
+max_alive = 0
+
+[sub_resource type="Resource" id="Resource_2"]
+script = ExtResource("3_spawn_entry")
+enemy = ExtResource("4_brute")
+weight = 1.6
+unlock_time = 0.0
+max_alive = 5
+
+[sub_resource type="Resource" id="Resource_3"]
+script = ExtResource("3_spawn_entry")
+enemy = ExtResource("5_archer")
+weight = 0.6
+unlock_time = 10.0
+max_alive = 3
+
+[resource]
+script = ExtResource("1_encounter_data")
+display_name = "Brute Pack"
+duration = 45.0
+arena_size = Vector2(1600, 1000)
+spawn_table = Array[ExtResource("3_spawn_entry")]([SubResource("Resource_1"), SubResource("Resource_2"), SubResource("Resource_3")])
+initial_enemies = 3
+spawn_interval_start = 1.2
+spawn_interval_end = 0.55
+batch_size_start = 1
+batch_size_end = 3
+max_alive_start = 12
+max_alive_end = 34
+min_spawn_distance = 380.0
+spawn_margin = 48.0
+random_seed = 0

@@ -1,102 +1,121 @@
 extends TestSuite
-## Main scene flow: ready screen, pause, restart, result screen, HUD.
-
-const MAIN_SCENE := "res://scenes/main.tscn"
+## Screens and transitions: town, map, fight, pause, reward, settlement, HUD.
 
 
-func make_main() -> GameFlow:
-	var main := (load(MAIN_SCENE) as PackedScene).instantiate() as GameFlow
-	add_node(main)
-	return main
-
-
-func press_key(key: Key) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	event.pressed = true
-	tree.root.push_input(event)
-	var release := InputEventKey.new()
-	release.physical_keycode = key
-	release.pressed = false
-	tree.root.push_input(release)
-
-
-func test_starts_on_ready_screen_paused() -> void:
-	var main := make_main()
-	await physics_frames(2)
-	check_eq(main.screen, GameFlow.Screen.READY, "ready screen first")
-	check(tree.paused, "simulation paused until the player starts")
-	var elapsed := main.encounter.elapsed
-	await simulate(0.5)
-	check_eq(main.encounter.elapsed, elapsed, "timer does not run on the ready screen")
-	press_key(KEY_ENTER)
-	await physics_frames(2)
-	check_eq(main.screen, GameFlow.Screen.PLAYING, "any key starts")
-	check(not tree.paused, "unpaused")
-
-
-func test_escape_toggles_pause() -> void:
-	var main := make_main()
-	main.begin()
-	await simulate(0.5)
-	press_key(KEY_ESCAPE)
+func _enter(main: GameFlow, run_seed: int = 123) -> void:
+	main.enter_dungeon(0, run_seed)
 	await physics_frames(1)
-	check_eq(main.screen, GameFlow.Screen.PAUSED, "escape pauses")
-	check(tree.paused, "tree paused")
+
+
+func test_starts_in_town() -> void:
+	var main := FlowDriver.make_main(self)
+	await physics_frames(2)
+	check_eq(main.screen, GameFlow.Screen.TOWN, "the game opens in town")
+	check(main.town.visible and not main.map_screen.visible, "town shown, map hidden")
+	check(tree.paused, "no combat simulation in town")
+	check(main.run == null, "no expedition yet")
+
+
+func test_enter_key_starts_an_expedition_on_the_map() -> void:
+	var main := FlowDriver.make_main(self)
+	await physics_frames(1)
+	FlowDriver.press_key(tree, KEY_ENTER)
+	await physics_frames(1)
+	check_eq(main.screen, GameFlow.Screen.MAP, "Enter goes to the map")
+	check(main.run != null and main.run.current_node == -1, "a fresh expedition at the entrance")
+
+
+func test_illegal_map_choice_is_refused() -> void:
+	var main := FlowDriver.make_main(self)
+	await _enter(main)
+	var boss := main.run.map.boss_id()
+	check(not main.select_node(boss), "cannot jump to the boss")
+	check_eq(main.screen, GameFlow.Screen.MAP, "still on the map")
+	check(main.select_node(main.run.available_nodes()[0]), "an entrance room can be chosen")
+
+
+func test_number_keys_pick_map_rooms_left_to_right() -> void:
+	var main := FlowDriver.make_main(self)
+	await _enter(main)
+	var leftmost := main._sorted_by_x(main.run.available_nodes())[0]
+	FlowDriver.press_key(tree, KEY_1)
+	await physics_frames(1)
+	check_eq(main.run.current_node, leftmost, "1 picks the leftmost available room")
+	check_eq(main.screen, GameFlow.Screen.PLAYING, "entrance rooms are fights")
+
+
+func test_pause_and_resume_in_a_fight() -> void:
+	var main := FlowDriver.make_main(self)
+	await _enter(main)
+	main.select_node(main.run.available_nodes()[0])
+	await simulate(0.3)
+	FlowDriver.press_key(tree, KEY_ESCAPE)
+	await physics_frames(1)
+	check_eq(main.screen, GameFlow.Screen.PAUSED, "Esc pauses")
 	var elapsed := main.encounter.elapsed
-	await simulate(0.5)
-	check_eq(main.encounter.elapsed, elapsed, "timer frozen while paused")
-	press_key(KEY_P)
+	await simulate(0.3)
+	check_eq(main.encounter.elapsed, elapsed, "timer frozen")
+	FlowDriver.press_key(tree, KEY_P)
 	await physics_frames(1)
 	check_eq(main.screen, GameFlow.Screen.PLAYING, "P resumes")
 
 
-func test_restart_fully_resets_encounter() -> void:
-	var main := make_main()
-	main.begin()
-	await simulate(2.0)
-	var old := main.encounter
-	old.player.take_damage(30.0)
-	old.kills = 5
-	press_key(KEY_ESCAPE)
-	press_key(KEY_R)
-	await physics_frames(2)
-	check(main.encounter != old, "a new encounter instance was created")
-	check(not is_instance_valid(old), "old encounter freed")
-	check_eq(main.screen, GameFlow.Screen.PLAYING, "playing after restart")
-	check(not tree.paused, "unpaused after restart")
-	var fresh := main.encounter
-	check(fresh.elapsed < 0.1, "timer reset")
-	check_eq(fresh.kills, 0, "kills reset")
-	check_eq(fresh.xp, 0, "xp reset")
-	check_near(fresh.player.health.current, 100.0, 0.001, "health reset")
-	for node in tree.get_nodes_in_group(&"enemies"):
-		check(fresh.is_ancestor_of(node), "only the new encounter's enemies remain")
-	check_eq(main.encounters_started, 2, "two encounters started")
+func test_won_fight_gives_gold_reward_then_map() -> void:
+	var main := FlowDriver.make_main(self)
+	await _enter(main)
+	var node := main.run.available_nodes()[0]
+	main.select_node(node)
+	await FlowDriver.advance(main, self)
+	check_eq(main.screen, GameFlow.Screen.REWARD, "reward screen after a win")
+	var gold := main.run.gold
+	check(gold >= main.run.expedition.combat_gold.x and gold <= main.run.expedition.combat_gold.y, "fight gold in range (%d)" % gold)
+	FlowDriver.press_key(tree, KEY_1)
+	await physics_frames(1)
+	check_eq(main.screen, GameFlow.Screen.MAP, "back to the map")
+	check_eq(main.run.picks.size(), 1, "upgrade taken")
+	check_eq(main.run.available_nodes(), main.run.map.node(node).next, "next choices follow the map edges")
 
 
-func test_death_shows_result_and_r_restarts() -> void:
-	var main := make_main()
-	main.begin()
-	await simulate(0.3)
+func test_death_settles_and_returns_to_town() -> void:
+	var main := FlowDriver.make_main(self)
+	await _enter(main)
+	main.select_node(main.run.available_nodes()[0])
+	await simulate(0.2)
+	main.run.xp = 0
+	main.encounter.xp = 41
 	main.encounter.player.take_damage(1000.0)
 	await physics_frames(2)
-	check_eq(main.screen, GameFlow.Screen.RESULT, "result screen after death")
-	check(tree.paused, "paused on result")
-	check_eq(main.overlay.get_title(), "DEFEATED", "defeat title")
-	press_key(KEY_R)
-	await physics_frames(2)
-	check_eq(main.screen, GameFlow.Screen.PLAYING, "R restarts")
-	check(not main.encounter.player.is_dead(), "fresh player")
+	check_eq(main.screen, GameFlow.Screen.SETTLEMENT, "settlement after death")
+	check_eq(main.save.bank["xp"], 10, "25% of 41 XP, rounded down")
+	check_eq(main.save.bank["gold"], 0, "no gold banked on death")
+	check_eq(main.save.history.size(), 1, "history entry written")
+	check(FileAccess.file_exists(main.save_path), "save file written")
+	main.choose_option(0)
+	await physics_frames(1)
+	check_eq(main.screen, GameFlow.Screen.TOWN, "return to town")
+	check(main.run == null, "temporary expedition state discarded")
+
+
+func test_abandon_counts_as_defeat() -> void:
+	var main := FlowDriver.make_main(self)
+	await _enter(main)
+	main.select_node(main.run.available_nodes()[0])
+	await simulate(0.2)
+	main.set_paused(true)
+	main.abandon_run()
+	await physics_frames(1)
+	check_eq(main.screen, GameFlow.Screen.SETTLEMENT, "abandoning settles")
+	check_eq(main.save.stats["defeats"], 1, "counted as a defeat")
 
 
 func test_hud_reflects_state() -> void:
-	var main := make_main()
-	main.begin()
+	var main := FlowDriver.make_main(self)
+	await _enter(main)
+	main.select_node(main.run.available_nodes()[0])
 	await simulate(1.5)
 	var expected := Hud.format_time(ceilf(main.encounter.data.duration - 1.5))
 	check_eq(main.hud.get_timer_text(), expected, "remaining time shown rounded up")
-	main.encounter.player.debug_invulnerable = false
+	check(main.hud.get_room_text().begins_with("FLOOR 1/7"), "floor label (%s)" % main.hud.get_room_text())
 	main.encounter.player.take_damage(10.0)
 	await physics_frames(1)
 	check_eq(main.hud._hp_bar.text, "90 / 100", "health bar text")

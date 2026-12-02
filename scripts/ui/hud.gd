@@ -20,6 +20,7 @@ var _xp_label: Label
 var _dash_slot: CooldownSlot
 var _burst_slot: CooldownSlot
 var _room_label: Label
+var _gold_label: Label
 var _boss_bar: MeterBar
 var _upgrades_label: Label
 var _run: RunState
@@ -39,7 +40,9 @@ func bind(encounter: Encounter, run: RunState = null) -> void:
 	# Boss rooms keep the top of the screen clear: no big countdown, just the boss bar.
 	_timer_label.visible = not boss_room
 	if run != null:
-		_room_label.text = ("BOSS  ·  %s" if boss_room else "ROOM %d/%d  ·  %%s" % [run.room_index + 1, run.room_count()]) % encounter.data.display_name.to_upper()
+		var elite := run.current() != null and run.current().type == MapNode.Type.ELITE
+		_room_label.text = ("BOSS  ·  %s" if boss_room else "FLOOR %d/%d  ·  %%s%s" % [run.floor_number(), run.floor_count(), "  ·  ELITE" if elite else ""]) % encounter.data.display_name.to_upper()
+		_gold_label.text = "GOLD  %d" % run.gold
 		var lines: PackedStringArray = []
 		for entry in run.owned():
 			lines.append("%s ×%d" % [entry["upgrade"].display_name, entry["stacks"]] if entry["stacks"] > 1 else entry["upgrade"].display_name)
@@ -47,6 +50,7 @@ func bind(encounter: Encounter, run: RunState = null) -> void:
 	else:
 		_room_label.text = encounter.data.display_name.to_upper()
 		_upgrades_label.text = ""
+		_gold_label.text = ""
 	encounter.kills_changed.connect(_on_kills_changed)
 	encounter.xp_changed.connect(_on_xp_changed)
 	encounter.player.health_changed.connect(_on_health_changed)
@@ -166,6 +170,9 @@ func _build() -> void:
 	_xp_label = _make_label("", 20, XP_COLOR)
 	_xp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	score_box.add_child(_xp_label)
+	_gold_label = _make_label("", 16, Color("ffcf4a"))
+	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	score_box.add_child(_gold_label)
 	_place(score_box, Vector2(1, 0), Vector2(-MARGIN, MARGIN), Control.GROW_DIRECTION_BEGIN, Control.GROW_DIRECTION_END)
 
 	var slots := HBoxContainer.new()
