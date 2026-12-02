@@ -36,4 +36,7 @@ This follows the Milestone 3 report (`docs/handoffs/2026-12-02-milestone-3.md`).
 - **Human playtest:** none yet for Milestone 3.
 
 ## 5. Deployment status
-See the DEVLOG entry of the same date for the deployed commit and its verification.
+- **Deployed commit:** `6a87a9a` on the dev URL. CI passed, and the build stamp `6a87a9a · claude/milestone-3` was verified.
+- **Smoke test on the deployed files:** passed, including the new audio check (output peak 0.063).
+- **Stable build:** unchanged (`cf6390a`, Milestone 2).
+- **Note:** the stable build may have the same silent-audio problem only if it had sound. It has none, because Milestone 2 had no audio.
