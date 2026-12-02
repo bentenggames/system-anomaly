@@ -138,7 +138,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	_drop_xp(enemy.global_position, enemy.data.xp_value)
 	var heal := player.stats.get_value(StatSheet.HEAL_ON_KILL)
 	if heal > 0.0:
-		player.heal(heal)
+		player.heal_from_kill(heal)
 	# Volatile Bolts: kills explode, but explosion kills do not chain into more explosions.
 	var boom := player.stats.get_value(StatSheet.KILL_EXPLOSION_DAMAGE)
 	if boom > 0.0 and enemy.last_damage_source != &"explosion":

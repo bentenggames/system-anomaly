@@ -7,14 +7,20 @@
 script = ExtResource("2_stat_modifier_data")
 stat = &"active_cooldown"
 flat = 0.0
-percent = -0.15
+percent = -0.2
+
+[sub_resource type="Resource" id="Resource_2"]
+script = ExtResource("2_stat_modifier_data")
+stat = &"active_damage"
+flat = 0.0
+percent = 0.15
 
 [resource]
 script = ExtResource("1_upgrade_data")
 id = &"arcane_mastery"
 display_name = "Arcane Mastery"
-description = "-15% Arcane Burst cooldown (minimum 50%)."
+description = "-20% Arcane Burst cooldown (minimum 50%) and +15% Burst damage."
 rarity = 1
 max_stacks = 3
-modifiers = Array[ExtResource("2_stat_modifier_data")]([SubResource("Resource_1")])
+modifiers = Array[ExtResource("2_stat_modifier_data")]([SubResource("Resource_1"), SubResource("Resource_2")])
 heal_on_pick = 0.0

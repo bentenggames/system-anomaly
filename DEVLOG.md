@@ -3,6 +3,63 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Upgrade balance pass (Milestone 2)
+
+Director's request: balance all upgrades, preferring buffs to weak ones; nerf outliers
+such as 1 HP per kill. Measured with
+`bot_playtest.gd -- --eval-upgrades [--max]`. Each upgrade is played alone against
+a baseline with the same seeds, in War Camp (60 s, crowd) and against the Goblin King
+(time to kill). The bot gets 400 max HP so damage and healing are fully measured.
+Boss time to kill is exactly repeatable; crowd numbers vary by about ±3 kills, so only
+large differences count.
+
+**Findings:**
+- Bloodthirst healed about 60–70 HP per room, cancelling almost all damage.
+- Heavy Bolts was worse than no upgrade, because it only added knockback.
+- Split Bolt's 12° fan missed single targets: 0% faster boss at 2 stacks.
+- Sharpened Focus barely helped against 20 HP goblins (still two hits).
+- Arc Chain, Volatile Bolts and Shockwave Dash were weak for rares.
+- Arcane Mastery, Swift Step, Piercing Bolts, Fleet Footed and Vitality were modest.
+
+**Changes** (buffs unless marked):
+
+| Upgrade | Before | After |
+|---|---|---|
+| Sharpened Focus | +20% damage | +25% damage |
+| Fleet Footed | +12% move speed | +15% move speed |
+| Heavy Bolts | +60% knockback | +15% damage, +40% knockback |
+| Vitality | +20 max HP, heal 20 | +25 max HP, heal 25 |
+| Piercing Bolts | +1 pierce | +1 pierce, +10% damage |
+| Swift Step | −20% dash cooldown | −25% dash cooldown (2 stacks reach the 50% floor) |
+| Arcane Mastery | −15% Burst cooldown | −20% Burst cooldown, +15% Burst damage (new `active_damage` stat) |
+| Split Bolt | 12° fan | extra bolts seek the next-nearest enemies; a lone target takes all bolts (4° spread) |
+| Arc Chain | 60% damage, 150 px range | 80% damage, 180 px range |
+| Volatile Bolts | 14 damage, 60 px | 20 damage, 70 px |
+| Shockwave Dash | 25 damage, 80 px | 40 damage, 100 px |
+| **Bloodthirst (nerf)** | 1 HP per kill, max 3 stacks | 1 HP per 4 kills per stack (fractional healing paid in whole points), max 2 stacks |
+
+Unchanged: Quickcast, Ignite, Venom. Venom stays the single-target specialist: −30%
+boss time at 1 stack, but no crowd value.
+
+**Results** (boss time to kill, baseline 80.6 s at 1 stack):
+
+| Upgrade, 1 stack | Before | After |
+|---|---|---|
+| Sharpened Focus | −10% | −20% |
+| Heavy Bolts | +4% | −7% |
+| Piercing Bolts | 0% | −9% |
+| Arcane Mastery | −3% | −12% |
+| Split Bolt | −12% | −39% |
+
+- At max stacks, Split Bolt ×2 gives −59% boss time and the most crowd kills (93 vs 63 baseline).
+- Bloodthirst healing dropped to about a quarter in real rooms.
+- Full expedition (8 bot runs, same seeds): 7/8 wins before and after. The average boss fight is now 59 s (68 s before), ranging 32–95 s. Health entering the boss is lower without Bloodthirst refills.
+- 95 tests pass. Web export and browser smoke test pass.
+
+**Watch in playtest:**
+- Split Bolt is now the strongest rare. Trim it if it dominates.
+- The bot uses Arcane Burst conservatively, so the Arcane Mastery buff is understated.
+
 ## 2026-12-01 — Milestone 2: enemy variety, upgrades, expedition, Goblin King (in progress, playable)
 
 Branch `claude/milestone-2` (not merged). Dev build:

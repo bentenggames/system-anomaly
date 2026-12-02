@@ -7,13 +7,13 @@
 script = ExtResource("2_stat_modifier_data")
 stat = &"move_speed"
 flat = 0.0
-percent = 0.12
+percent = 0.15
 
 [resource]
 script = ExtResource("1_upgrade_data")
 id = &"fleet_footed"
 display_name = "Fleet Footed"
-description = "+12% movement speed (capped at 320)."
+description = "+15% movement speed (capped at 320)."
 rarity = 0
 max_stacks = 3
 modifiers = Array[ExtResource("2_stat_modifier_data")]([SubResource("Resource_1")])

@@ -6,14 +6,14 @@
 [sub_resource type="Resource" id="Resource_1"]
 script = ExtResource("2_stat_modifier_data")
 stat = &"dash_shockwave_damage"
-flat = 25.0
+flat = 40.0
 percent = 0.0
 
 [resource]
 script = ExtResource("1_upgrade_data")
 id = &"shockwave_dash"
 display_name = "Shockwave Dash"
-description = "Dashing releases a shockwave: 25 damage and knockback around you."
+description = "Dashing releases a shockwave: 40 damage and knockback around you."
 rarity = 2
 max_stacks = 2
 modifiers = Array[ExtResource("2_stat_modifier_data")]([SubResource("Resource_1")])

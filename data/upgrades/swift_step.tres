@@ -7,13 +7,13 @@
 script = ExtResource("2_stat_modifier_data")
 stat = &"dash_cooldown"
 flat = 0.0
-percent = -0.2
+percent = -0.25
 
 [resource]
 script = ExtResource("1_upgrade_data")
 id = &"swift_step"
 display_name = "Swift Step"
-description = "-20% dash cooldown (minimum 50%)."
+description = "-25% dash cooldown (minimum 50%)."
 rarity = 1
 max_stacks = 2
 modifiers = Array[ExtResource("2_stat_modifier_data")]([SubResource("Resource_1")])

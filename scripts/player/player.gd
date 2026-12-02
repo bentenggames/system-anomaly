@@ -46,6 +46,7 @@ var _hurt_flash_left: float = 0.0
 var _anim_time: float = 0.0
 var _texture: Texture2D
 var _hurt_texture: Texture2D
+var _kill_heal_pool: float = 0.0
 
 
 func _ready() -> void:
@@ -81,6 +82,7 @@ func _build_stats() -> void:
 	stats.set_limits(StatSheet.DASH_COOLDOWN, data.dash_cooldown * min_fraction, INF)
 	stats.set_base(StatSheet.ACTIVE_COOLDOWN, ability_data.cooldown)
 	stats.set_limits(StatSheet.ACTIVE_COOLDOWN, ability_data.cooldown * min_fraction, INF)
+	stats.set_base(StatSheet.ACTIVE_DAMAGE, ability_data.damage)
 	for stat in [StatSheet.BURN_DPS, StatSheet.POISON_DPS, StatSheet.KILL_EXPLOSION_DAMAGE, StatSheet.HEAL_ON_KILL, StatSheet.DASH_SHOCKWAVE_DAMAGE]:
 		stats.set_base(stat, 0.0)
 
@@ -230,6 +232,16 @@ func take_damage(amount: float) -> float:
 	Fx.ring(effects_parent, global_position, HURT_COLOR, 8.0, 30.0, 0.25, 3.0)
 	damaged.emit(applied)
 	return applied
+
+
+## Bloodthirst: healing per kill may be fractional; it accumulates and is paid out in
+## whole points (e.g. 0.25 per kill heals 1 every 4 kills).
+func heal_from_kill(amount: float) -> void:
+	_kill_heal_pool += amount
+	if _kill_heal_pool >= 1.0:
+		var whole := floorf(_kill_heal_pool)
+		_kill_heal_pool -= whole
+		heal(whole)
 
 
 ## Restores health (clamped). Returns the amount actually healed.

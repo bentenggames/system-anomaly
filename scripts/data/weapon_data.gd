@@ -21,8 +21,8 @@ extends Resource
 @export var projectile_scene: PackedScene
 
 @export_group("Upgrade mechanics")
-## Angle between bolts when several fire at once (Split Bolt).
-@export var spread_degrees: float = 12.0
+## Offset between spare Split Bolt bolts that converge on a single target.
+@export var spread_degrees: float = 4.0
 @export var max_projectiles: int = 5
 ## Chain lightning jumps to the nearest other enemy within this range.
 @export var chain_range: float = 150.0

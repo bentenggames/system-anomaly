@@ -7,13 +7,13 @@
 script = ExtResource("2_stat_modifier_data")
 stat = &"auto_damage"
 flat = 0.0
-percent = 0.2
+percent = 0.25
 
 [resource]
 script = ExtResource("1_upgrade_data")
 id = &"sharpened_focus"
 display_name = "Sharpened Focus"
-description = "+20% Magic Bolt damage."
+description = "+25% Magic Bolt damage. At +100%, goblins fall in one hit."
 rarity = 0
 max_stacks = 5
 modifiers = Array[ExtResource("2_stat_modifier_data")]([SubResource("Resource_1")])

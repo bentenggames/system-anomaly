@@ -56,7 +56,7 @@ func try_activate(world_point: Vector2) -> bool:
 		if offset.length() > data.radius + enemy.get_body_radius():
 			continue
 		var push := offset.normalized() if offset != Vector2.ZERO else Vector2.RIGHT
-		enemy.take_hit(data.damage, push * data.knockback, &"burst")
+		enemy.take_hit(_player.stats.get_value(StatSheet.ACTIVE_DAMAGE), push * data.knockback, &"burst")
 		hits += 1
 	# The blast also destroys enemy projectiles inside it.
 	for node in get_tree().get_nodes_in_group(&"enemy_projectiles"):

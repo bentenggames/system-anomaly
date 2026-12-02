@@ -25,12 +25,13 @@ const HEAL_ON_KILL := &"heal_on_kill"
 const DASH_COOLDOWN := &"dash_cooldown"
 const DASH_SHOCKWAVE_DAMAGE := &"dash_shockwave_damage"
 const ACTIVE_COOLDOWN := &"active_cooldown"
+const ACTIVE_DAMAGE := &"active_damage"
 
 ## Every stat an upgrade may reference (validated by tests).
 const ALL_STATS: Array[StringName] = [
 	MAX_HEALTH, MOVE_SPEED, AUTO_DAMAGE, ATTACK_SPEED, PROJECTILE_COUNT, PIERCE, KNOCKBACK,
 	CHAIN_COUNT, BURN_DPS, POISON_DPS, KILL_EXPLOSION_DAMAGE, HEAL_ON_KILL, DASH_COOLDOWN,
-	DASH_SHOCKWAVE_DAMAGE, ACTIVE_COOLDOWN,
+	DASH_SHOCKWAVE_DAMAGE, ACTIVE_COOLDOWN, ACTIVE_DAMAGE,
 ]
 
 var _base: Dictionary[StringName, float] = {}

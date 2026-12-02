@@ -77,7 +77,7 @@ func test_offers_shrink_when_almost_everything_is_maxed() -> void:
 
 func test_numeric_upgrades_stack_through_statsheet() -> void:
 	var box := _box_with({&"sharpened_focus": 2, &"quickcast": 1})
-	check_near(box.player.auto_weapon.get_damage(), 10.0 * 1.4, 0.001, "2 x +20% damage")
+	check_near(box.player.auto_weapon.get_damage(), 10.0 * 1.5, 0.001, "2 x +25% damage")
 	check_near(box.player.auto_weapon.get_attack_interval(), 0.8 / 1.15, 0.001, "+15% attack speed shortens the interval")
 
 
@@ -86,7 +86,8 @@ func test_cooldown_reduction_is_capped() -> void:
 	check_near(box.player.dash_cooldown.duration, 1.5, 0.001, "dash cooldown floors at 50%")
 	check_near(box.player.active_ability.cooldown.duration, 4.0, 0.001, "burst cooldown floors at 50%")
 	var one := _box_with({&"arcane_mastery": 1})
-	check_near(one.player.active_ability.cooldown.duration, 8.0 * 0.85, 0.001, "one stack: -15%")
+	check_near(one.player.active_ability.cooldown.duration, 8.0 * 0.8, 0.001, "one stack: -20%")
+	check_near(one.player.stats.get_value(StatSheet.ACTIVE_DAMAGE), 40.0 * 1.15, 0.001, "one stack: +15% Burst damage")
 
 
 func test_split_bolt_fires_a_fan() -> void:
@@ -103,13 +104,27 @@ func test_split_bolt_fires_a_fan() -> void:
 		check(angles[0] < angles[1] and angles[1] < angles[2], "bolts fan out in different directions")
 
 
+func test_split_bolt_extra_bolt_seeks_another_enemy() -> void:
+	var box := _box_with({&"split_bolt": 1})
+	box.spawn_enemy(Vector2(200, 0))
+	box.spawn_enemy(Vector2(0, 260))
+	await physics_frames(2)
+	var directions: Array[Vector2] = []
+	for bolt: Projectile in box.projectiles.get_children():
+		directions.append(bolt.direction)
+	check_eq(directions.size(), 2, "two bolts")
+	var hits_right := directions.any(func(d: Vector2) -> bool: return d.dot(Vector2.RIGHT) > 0.99)
+	var hits_down := directions.any(func(d: Vector2) -> bool: return d.dot(Vector2.DOWN) > 0.99)
+	check(hits_right and hits_down, "one bolt per enemy: %s" % [directions])
+
+
 func test_piercing_bolt_hits_two_in_a_row() -> void:
 	var box := _box_with({&"piercing_bolts": 1})
 	var front := box.spawn_enemy(Vector2(150, 0))
 	var back := box.spawn_enemy(Vector2(200, 0))
 	await simulate(0.5)
-	check_near(front.health.current, 10.0, 0.01, "front enemy hit")
-	check_near(back.health.current, 10.0, 0.01, "bolt pierced into the second enemy")
+	check_near(front.health.current, 9.0, 0.01, "front enemy hit (11 damage with +10%)")
+	check_near(back.health.current, 9.0, 0.01, "bolt pierced into the second enemy")
 
 
 func test_chain_lightning_jumps_to_a_nearby_enemy() -> void:
@@ -119,7 +134,7 @@ func test_chain_lightning_jumps_to_a_nearby_enemy() -> void:
 	var far := box.spawn_enemy(Vector2(150, -400))
 	await simulate(0.4)
 	check_near(target.health.current, 10.0, 0.01, "bolt hit")
-	check_near(neighbour.health.current, 20.0 - 6.0, 0.01, "chain dealt 60% to the neighbour")
+	check_near(neighbour.health.current, 20.0 - 8.0, 0.01, "chain dealt 80% to the neighbour")
 	check_near(far.health.current, 20.0, 0.01, "chain range is limited")
 
 
@@ -183,14 +198,17 @@ func test_burst_destroys_enemy_projectiles() -> void:
 	check(not other.is_spent(), "arrow outside the blast untouched")
 
 
-func test_bloodthirst_heals_on_kill() -> void:
+func test_bloodthirst_heals_one_per_four_kills_per_stack() -> void:
 	var encounter := _encounter_with({&"bloodthirst": 2})
 	encounter.player.health.take_damage(30.0)
 	var chaser := CombatSandbox.chaser_data()
-	var enemy := encounter.spawn_enemy(chaser, encounter.player.global_position + Vector2(300, 0))
-	enemy.activate_now()
-	enemy.take_hit(999.0, Vector2.ZERO, &"bolt")
-	check_near(encounter.player.health.current, 72.0, 0.01, "2 stacks heal 2 per kill")
+	var healed_after: Array[float] = []
+	for i in 4:
+		var enemy := encounter.spawn_enemy(chaser, encounter.player.global_position + Vector2(300, 40 * i))
+		enemy.activate_now()
+		enemy.take_hit(999.0, Vector2.ZERO, &"bolt")
+		healed_after.append(encounter.player.health.current)
+	check_eq(healed_after, [70.0, 71.0, 71.0, 72.0], "2 stacks = 0.5 per kill, paid out in whole points")
 
 
 func test_volatile_bolts_explode_without_chain_reactions() -> void:
@@ -216,8 +234,8 @@ func test_vitality_raises_max_and_heals_next_room() -> void:
 	run.choose(_upgrade(&"vitality"))
 	var box := CombatSandbox.create(self)
 	box.player.apply_run_state(run)
-	check_near(box.player.health.max_health, 120.0, 0.01, "+20 max health")
-	check_near(box.player.health.current, 70.0, 0.01, "healed 20 on top of carried health")
+	check_near(box.player.health.max_health, 125.0, 0.01, "+25 max health")
+	check_near(box.player.health.current, 75.0, 0.01, "healed 25 on top of carried health")
 	check_near(run.pending_heal, 0.0, 0.001, "heal applied once")
 
 

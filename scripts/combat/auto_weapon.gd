@@ -1,7 +1,7 @@
 class_name AutoWeapon
 extends Node2D
 ## Automatic weapon: fires at the nearest targetable enemy within range.
-## Upgrade mechanics read from the player's StatSheet: projectile count (fan),
+## Upgrade mechanics read from the player's StatSheet: projectile count (extra targets),
 ## pierce, knockback, burn, poison and chain lightning on hit.
 
 signal fired(direction: Vector2)
@@ -56,10 +56,23 @@ func fire_at(target: Enemy) -> void:
 		direction = Vector2.RIGHT
 	var stats := _player.stats
 	var count := stats.get_int(StatSheet.PROJECTILE_COUNT)
+	# Split Bolt: extra bolts go to the next-nearest enemies; when there are fewer
+	# targets than bolts, the spare bolts converge on the main target with a slight
+	# alternating offset so they still hit large enemies.
+	var targets: Array[Enemy] = [target]
+	if count > 1:
+		for other in Targeting.nearest_enemies(origin, get_tree().get_nodes_in_group(&"enemies"), data.attack_range, count):
+			if other != target and targets.size() < count:
+				targets.append(other)
 	var spread := deg_to_rad(data.spread_degrees)
 	for i in count:
-		# Fan centred on the aim direction (Split Bolt adds bolts at the sides).
-		var bolt_dir := direction.rotated((i - (count - 1) * 0.5) * spread)
+		var bolt_dir := direction
+		if i < targets.size() and i > 0:
+			var other_aim := predict_aim_point(origin, targets[i].global_position, targets[i].velocity, data.projectile_speed)
+			bolt_dir = origin.direction_to(other_aim)
+		elif i >= targets.size():
+			var k := i - targets.size() + 1
+			bolt_dir = direction.rotated(spread * ceili(k / 2.0) * (1.0 if k % 2 == 1 else -1.0))
 		var projectile := data.projectile_scene.instantiate() as Projectile
 		projectile.setup(bolt_dir, get_damage(), data, self, stats.get_int(StatSheet.PIERCE), stats.get_value(StatSheet.KNOCKBACK))
 		NodeUtils.add_at(projectile_parent, projectile, origin + bolt_dir * SPAWN_OFFSET)

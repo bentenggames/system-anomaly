@@ -60,7 +60,7 @@ func test_health_carries_over_with_partial_heal() -> void:
 	check_near(main.run.health, 70.0, 0.01, "50 left + 20% of 100 restored")
 	main.choose_upgrade(0)
 	await physics_frames(1)
-	var expected := minf(70.0 + main.run.stacks_of(&"vitality") * 20.0, main.encounter.player.health.max_health)
+	var expected := minf(70.0 + main.run.stacks_of(&"vitality") * 25.0, main.encounter.player.health.max_health)
 	check_near(main.encounter.player.health.current, expected, 0.01, "next room starts with the carried health")
 
 

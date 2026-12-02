@@ -5,6 +5,11 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=10
 ##   options: --mode=kite|idle  --seed=N  --room=N (start at room N, e.g. 5 = boss only)
 ##
+## Upgrade balance report (each upgrade alone vs. a no-upgrade baseline, same seeds):
+##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --eval-upgrades [--seeds=4] [--max]
+##   Crowd = War Camp room (60 s); Boss = Goblin King. The bot gets 400 max HP here so
+##   damage taken and healing are measured over the whole fight. --max uses max stacks.
+##
 ## The bot reads enemy danger zones (telegraphs) and projectile paths and steps out of
 ## them, dashes when a hit is imminent, bursts clusters or the vulnerable boss, and
 ## picks random upgrades. It is an automated proxy, NOT a human playtest: a bot that
@@ -18,6 +23,9 @@ var _runs := 10
 var _mode := "kite"
 var _seed := 1000
 var _start_room := 1
+var _eval := false
+var _eval_seeds := 4
+var _eval_max := false
 var _rng := RandomNumberGenerator.new()
 
 
@@ -31,7 +39,74 @@ func _initialize() -> void:
 			_seed = int(arg.trim_prefix("--seed="))
 		elif arg.begins_with("--room="):
 			_start_room = int(arg.trim_prefix("--room="))
-	_run_all.call_deferred()
+		elif arg == "--eval-upgrades":
+			_eval = true
+		elif arg.begins_with("--seeds="):
+			_eval_seeds = int(arg.trim_prefix("--seeds="))
+		elif arg == "--max":
+			_eval_max = true
+	if _eval:
+		_eval_upgrades.call_deferred()
+	else:
+		_run_all.call_deferred()
+
+
+func _eval_upgrades() -> void:
+	var expedition := load("res://data/expeditions/goblin_caverns.tres") as ExpeditionData
+	var crowd_room := expedition.encounters[3]
+	var boss_room := expedition.encounters[expedition.encounters.size() - 1]
+	var configs: Array[Dictionary] = [{"name": "baseline", "stacks": {}}]
+	for upgrade in expedition.upgrade_pool:
+		configs.append({"name": "%s x%d" % [upgrade.id, upgrade.max_stacks if _eval_max else 1],
+			"stacks": {upgrade.id: upgrade.max_stacks if _eval_max else 1}})
+	print("seeds=%d stacks=%s   crowd = %s 60 s, boss = %s" % [_eval_seeds, "max" if _eval_max else "1", crowd_room.display_name, boss_room.display_name])
+	print("%-22s | crowd: kills  taken  healed | boss: ttk_s  taken  healed" % "upgrade")
+	for config in configs:
+		var c := {"kills": 0.0, "taken": 0.0, "healed": 0.0}
+		var b := {"time": 0.0, "taken": 0.0, "healed": 0.0}
+		for i in _eval_seeds:
+			var seed_value := 5000 + i
+			var cr := await _play_room(expedition, crowd_room, config["stacks"], seed_value, 60.0)
+			var br := await _play_room(expedition, boss_room, config["stacks"], seed_value, 300.0)
+			for key: String in c:
+				c[key] += cr[key] / _eval_seeds
+			b["time"] += br["time"] / _eval_seeds
+			b["taken"] += br["taken"] / _eval_seeds
+			b["healed"] += br["healed"] / _eval_seeds
+		print("%-22s |       %5.1f  %5.1f  %6.1f |      %5.1f  %5.1f  %6.1f" % [config["name"], c["kills"], c["taken"], c["healed"], b["time"], b["taken"], b["healed"]])
+	quit(0)
+
+
+## Plays one room with fixed upgrades and seed; returns kills, damage taken, healing, time.
+func _play_room(expedition: ExpeditionData, data: EncounterData, stacks: Dictionary, seed_value: int, limit: float) -> Dictionary:
+	var encounter := (load("res://scenes/encounter/encounter.tscn") as PackedScene).instantiate() as Encounter
+	var room := data.duplicate() as EncounterData
+	room.random_seed = seed_value
+	if room.boss == null:
+		room.duration = limit
+	encounter.data = room
+	var player_data := (load("res://data/player/player_default.tres") as PlayerData).duplicate() as PlayerData
+	player_data.max_health = 400.0
+	encounter.player_data_override = player_data
+	var run := RunState.new(expedition, seed_value)
+	for id: StringName in stacks:
+		run.stacks[id] = stacks[id]
+	encounter.run_state = run
+	root.add_child(encounter)
+	var totals := {"taken": 0.0, "healed": 0.0}
+	encounter.player.damaged.connect(func(amount: float) -> void: totals["taken"] += amount)
+	encounter.player.healed.connect(func(amount: float) -> void: totals["healed"] += amount)
+	var elapsed := 0.0
+	while encounter.is_running() and elapsed < limit + 1.0:
+		await physics_frame
+		elapsed += 1.0 / Engine.physics_ticks_per_second
+		if encounter.is_running():
+			_steer(encounter, encounter.player)
+	_release()
+	var result := {"kills": float(encounter.kills), "taken": totals["taken"], "healed": totals["healed"], "time": encounter.elapsed}
+	encounter.queue_free()
+	await process_frame
+	return result
 
 
 func _run_all() -> void:

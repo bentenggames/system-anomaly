@@ -109,6 +109,12 @@ Rough difficulty estimate from a heuristic bot that plays full encounters (not a
 godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=8
 ```
 
+Upgrade balance report (each upgrade alone vs. a baseline, same seeds; add `--max` for max stacks):
+
+```bash
+godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --eval-upgrades --seeds=4
+```
+
 Boss only, with the starter build (`--room=5`); `--mode=idle` stands still:
 
 ```bash
