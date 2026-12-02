@@ -3,6 +3,31 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Fix: no sound in the browser; upgrade descriptions when training
+
+**Director report: "there is no sound".**
+- **Confirmed and fixed.** The browser build triggered sounds (24 playbacks started in a test) but output exactly 0. In Godot 4.7, web builds default to "sample" playback, where the browser plays each sound itself. Our procedurally generated sounds and runtime-created audio buses produced silence in that mode.
+- **Fix:** `audio/general/default_playback_type.web=0` (Stream). Godot now mixes audio itself, exactly as on desktop.
+- **Measured output peak in headless Chromium:**
+
+  | Build | Town music | Fight | Arcane Burst |
+  |---|---|---|---|
+  | Before | 0 | 0 | 0 |
+  | After | 0.057 | 0.083 | 0.36 |
+
+- **No frame-rate cost:** War Camp 37 → 34 FPS (36 → 33 before).
+- **Why the tests missed it:** the browser smoke test only checked that the audio context was "running". It now routes output through an analyser and fails if the peak is below 0.01. Verified that the new check fails on the old build and passes on the fixed one.
+- **Desktop was not affected,** because it always mixes in stream mode.
+- **Still not verified:** I still can't listen to the sound. Levels are measured, not judged by ear.
+
+**Upgrade descriptions** (director request):
+- The rest stop's Train panel now lists what each level of each upgrade adds.
+- The result after training repeats it.
+- A random upgrade from Train, the Goblin Shrine or the Wandering Tinker now shows its description.
+- Reward cards, the merchant and treasure already showed descriptions.
+
+**Checks:** `tools/run_checks.sh --web` passes (123 tests; browser output peak 0.184). The Train panel was checked in a screenshot.
+
 ## 2026-12-02 — Development handoff protocol; Milestone 3 handoff report
 
 - The director asked for a self-contained handoff report after every milestone or significant task, to share with a game design advisor who has no access to the session or the repository.

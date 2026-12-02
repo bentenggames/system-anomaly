@@ -313,18 +313,19 @@ func _show_node(mode: StringName, body_override: String = "") -> void:
 				if trainable.is_empty():
 					var gained := RunRules.train(run, null)
 					Sfx.play(&"upgrade")
-					_show_node(&"result", "You practise a new technique: %s." % (gained.display_name if gained != null else "nothing new"))
+					_show_node(&"result", "You practise a new technique: %s." % ("%s\n%s" % [gained.display_name, gained.description] if gained != null else "nothing new"))
 				else:
 					_show_node(&"train"))
 		&"train":
 			title = "TRAIN"
 			accent = Color("59b8ff")
-			body = "Choose an upgrade to improve by one level."
+			body = "Choose an upgrade to improve by one level. Each level adds:\n"
 			for upgrade in RunRules.train_options(run).slice(0, 5):
+				body += "\n%s: %s" % [upgrade.display_name, upgrade.description]
 				_add_option(options, "%s  (level %d → %d)" % [upgrade.display_name, run.stacks_of(upgrade.id), run.stacks_of(upgrade.id) + 1], true, func() -> void:
 					RunRules.train(run, upgrade)
 					Sfx.play(&"upgrade")
-					_show_node(&"result", "%s improved to level %d." % [upgrade.display_name, run.stacks_of(upgrade.id)]))
+					_show_node(&"result", "%s improved to level %d.\nEach level: %s" % [upgrade.display_name, run.stacks_of(upgrade.id), upgrade.description]))
 		&"extraction":
 			title = "EXIT TUNNEL"
 			accent = Color("3fe0d0")

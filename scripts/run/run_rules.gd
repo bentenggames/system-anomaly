@@ -79,7 +79,7 @@ static func resolve_event(run: RunState, option: EventOptionData) -> String:
 			var upgrade := random_upgrade(run, weights, "event_upgrade:" + option.label, maxi(option.upgrade_tier - 1, 0))
 			if upgrade != null:
 				run.gain_upgrade(upgrade)
-				lines.append("Gained %s" % upgrade.display_name)
+				lines.append("Gained %s: %s" % [upgrade.display_name, upgrade.description])
 	else:
 		lines.append(option.fail_text)
 		if option.fail_gold != 0:

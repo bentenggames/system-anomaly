@@ -4,7 +4,7 @@
 // Serves build/web locally, opens it in headless Chromium (software WebGL via
 // SwiftShader), goes town -> map -> first fight with the keyboard (Enter, 1),
 // holds movement keys, dashes, casts the active ability, pauses and resumes, takes
-// screenshots and fails on page errors, engine or audio errors, a covered canvas or
+// screenshots and fails on page errors, engine errors, silent audio output, a covered canvas or
 // frames that stop changing.
 //
 //   node tools/web_smoke_test.cjs [build/web] [build/web-screenshots]
@@ -74,17 +74,34 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (tag !== "CANVAS") problems.push(`${when}: element at screen centre is <${tag}>, not the game canvas`);
   };
 
-  // Record every Web Audio context the engine creates, to check sound is unlocked.
+  // Route everything the engine sends to the speakers through an analyser, so the
+  // test can check that real sound comes out (not just that audio is "running").
   await page.addInitScript(() => {
-    window.__audioContexts = [];
-    const Native = window.AudioContext || window.webkitAudioContext;
-    if (!Native) return;
-    window.AudioContext = class extends Native {
-      constructor(...args) {
-        super(...args);
-        window.__audioContexts.push(this);
+    window.__analyser = null;
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (target, ...rest) {
+      if (typeof AudioDestinationNode !== "undefined" && target instanceof AudioDestinationNode) {
+        if (!window.__analyser) {
+          window.__analyser = target.context.createAnalyser();
+          window.__analyser.fftSize = 2048;
+          connect.call(window.__analyser, target);
+        }
+        return connect.call(this, window.__analyser, ...rest);
       }
+      return connect.call(this, target, ...rest);
     };
+  });
+  const audioPeak = () => page.evaluate(async () => {
+    const an = window.__analyser;
+    if (!an) return { state: "no audio output", peak: 0 };
+    const buf = new Float32Array(an.fftSize);
+    let peak = 0;
+    for (let i = 0; i < 20; i++) {
+      an.getFloatTimeDomainData(buf);
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return { state: an.context.state, peak };
   });
 
   try {
@@ -137,12 +154,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(1500);
     await shot("06_resumed");
     if (frames["05b_still_paused"].equals(frames["06_resumed"])) problems.push("Escape did not resume the game");
-    const audio = await page.evaluate(() => {
-      const contexts = window.__audioContexts || [];
-      return contexts.length ? contexts.map((c) => c.state).join(",") : "no AudioContext";
-    });
-    console.log(`audio context: ${audio}`);
-    if (!audio.split(",").includes("running")) problems.push(`Web Audio is "${audio}" after a user gesture`);
+    await page.keyboard.press("KeyQ"); // Arcane Burst makes a sound
+    const audio = await audioPeak();
+    console.log(`audio: context ${audio.state}, output peak ${audio.peak.toFixed(3)}`);
+    if (audio.state !== "running") problems.push(`Web Audio is "${audio.state}" after a user gesture`);
+    if (audio.peak < 0.01) problems.push(`no sound reaches the speakers (peak ${audio.peak})`);
   } catch (err) {
     problems.push(`harness: ${err.message}`);
   }

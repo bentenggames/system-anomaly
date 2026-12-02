@@ -47,6 +47,11 @@ func _run() -> void:
 				await _frames(3)
 				await _shot("04_room_%s" % entry[1])
 				break
+	_main.run.stacks = {&"quickcast": 1, &"split_bolt": 1, &"vitality": 2}
+	_main._show_node(&"train")
+	await _frames(3)
+	await _shot("04_room_train")
+	_main.run.stacks = {}
 	_main.run.current_node = -1
 	_main._event = _main.run.expedition.events[0]
 	_main._show_node(&"event")
