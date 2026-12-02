@@ -3,6 +3,13 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Milestone 2 approved
+
+The director playtested Milestone 2 ("fun") and approved:
+- the upgrade balance pass and mechanics above, which are the new baseline;
+- 45–60 s combat rooms;
+- the temporary 20% post-room heal. Milestone 3 lowers it to 10% now that rest stops exist.
+
 ## 2026-12-02 — Upgrade balance pass (Milestone 2)
 
 Director's request: balance all upgrades, preferring buffs to weak ones; nerf outliers
