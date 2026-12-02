@@ -136,6 +136,6 @@ See `PROJECT_STATUS.md` for details.
 - Milestones 1, 2 and 3 are human-playtested, approved and merged into `main` (stable build https://bentenggames.github.io/system-anomaly/). Goblin King health 1,500 is merged (#4).
 - **Milestone 4 (permanent character, full save and resume) is implemented, tested and deployed on `claude/milestone-4`** (dev build https://bentenggames.github.io/system-anomaly/branches/claude-milestone-4/). It is not human-playtested or merged. Decisions D7–D16 and a progression-speed balance question await the director.
 - Save schema 2 lives in `user://system_anomaly_save_v2.json`; the Milestone 3 file is migrated once and never modified.
-- Latest handoff report: `docs/handoffs/2026-12-02-milestone-4.md`.
+- Latest handoff reports: `docs/handoffs/2026-12-02-milestone-4.md` (milestone) and `docs/handoffs/2026-12-02-dev-console.md` (developer console: `` ` `` or F2, `/help`, dev builds only).
 - Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`.
 - Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit director direction.
