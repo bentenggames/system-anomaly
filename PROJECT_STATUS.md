@@ -7,11 +7,11 @@
 | Item | Value |
 |---|---|
 | Current milestone | **Milestone 3: town, branching map, extraction, audio.** Human-playtested ("its good"), approved and merged into `main`. Milestone 4 not started |
-| Working branch | `claude/goblin-king-hp`: Goblin King health 1,500, **not merged**. Milestone 3 was merged into `main` (#3, `7b5f6f5`). Milestone 4 will use `claude/milestone-4` |
-| Stable branch | `main`: Milestones 1–3 |
+| Working branch | None open. Start Milestone 4 on `claude/milestone-4` from `main`. (Merged: Milestone 3 #3 `7b5f6f5`; Goblin King 1,500 HP #4 `0f91b90`) |
+| Stable branch | `main`: Milestones 1–3 plus Goblin King 1,500 HP |
 | Dev build | https://bentenggames.github.io/system-anomaly/branches/claude-milestone-3/ |
 | Stable build | https://bentenggames.github.io/system-anomaly/ (Milestone 3) |
-| Next milestone | **Milestone 4: permanent character.** Do **not** start until the director asks |
+| Next milestone | **Milestone 4: permanent character.** The director is ready to start it in a new session |
 | Tests | 123 headless tests, all passing; `tools/run_checks.sh --web` passes |
 | Human playtests | Milestones 1, 2 ("fun") and 3 ("its good") |
 
@@ -45,7 +45,7 @@
 |---|---|---|
 | Game flow (town → map → fight → reward → room panels → settlement) | `scripts/game/main.gd` (`GameFlow`) | Working. About 460 lines; split before Milestone 4 |
 | Combat: player, dash, Magic Bolt, Arcane Burst, stats | `scripts/player/`, `scripts/combat/` | Stable since Milestone 2 |
-| Enemies: goblin, archer, brute, Goblin Captain (elite), Goblin King | `scripts/enemies/`, `data/enemies/` | Stable; the Captain is new in Milestone 3; Goblin King health 1,500 on `claude/goblin-king-hp` (1,100 on `main`) |
+| Enemies: goblin, archer, brute, Goblin Captain (elite), Goblin King | `scripts/enemies/`, `data/enemies/` | Stable; the Captain is new in Milestone 3; Goblin King health 1,500 |
 | Encounters and spawning (seeded per map room) | `scripts/encounter/`, `data/encounters/` | Stable |
 | 15 temporary upgrades and offers | `scripts/run/upgrade_system.gd`, `data/upgrades/` | Approved Milestone 2 balance; unchanged |
 | Map generator, map UI | `scripts/map/`, `scripts/ui/map_*.gd`, `MapConfig` in `data/expeditions/goblin_caverns.tres` | Generator version 1 |
@@ -64,11 +64,10 @@
   - D5: rest = heal 35% or train;
   - D6: procedural audio.
 - **Balance after the Milestone 3 playtest (director):**
-  - Goblin King health 1,100 → **1,500**, on branch `claude/goblin-king-hp`. It needs the director's approval to merge into `main`.
+  - Goblin King health 1,100 → **1,500**. Approved and merged (#4, `0f91b90`).
   - The other proposals were not applied: upgrades, first fight, map branching and floor count are unchanged.
 
 ## Outstanding tasks
-- [ ] Director approval to merge `claude/goblin-king-hp` (Goblin King 1,500 HP) into `main`. It is not re-measured at 1,500; the director said that is not needed.
 - [ ] Firefox and Safari check (only Chromium has been tested).
 - [ ] Audio levels by ear: music measures quieter than effects.
 
