@@ -3,6 +3,123 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Milestone 4: permanent character, save and resume (awaiting playtest)
+
+**Branch:** `claude/milestone-4`, from `main` at `0ba817d` (not merged). **Dev build:** https://bentenggames.github.io/system-anomaly/branches/claude-milestone-4/
+
+**Session start:** the prompt said "continue development according to the following milestone requirements" but contained no requirements. I asked. The director chose "Milestone 4 as documented" (`CLAUDE.md`, `PROJECT_STATUS.md`) and the branch name `claude/milestone-4`.
+
+**Completed**
+- **Permanent character** (`scripts/progression/`, `data/character/character_config.tres`):
+  - level, XP toward the next level, total XP, spendable gold, talent, owned items, one weapon slot, statistics;
+  - level curve exactly as `CLAUDE.md` says: 100 XP for level 2, then 50 more per level (100, 150, 200, ...);
+  - each level above 1: **+5 max health and +1 Magic Bolt base damage**, added to the base value, so percentage upgrades multiply it;
+  - created automatically on first launch and saved straight away.
+- **Talent: Adventurer's Instinct**, +10% XP. It is applied once, to the expedition's total collected XP, when the expedition ends (rounded down). A defeat banks 25% of that total.
+- **Town:**
+  - Character tab: level, XP bar, live stats (from the same calculation the game uses), talent, statistics.
+  - Equipment tab: the weapon slot, swapping between owned wands, learned skills.
+  - Shop tab:
+    - Emberglass Wand: 150 gold, +2 Magic Bolt damage, a weapon;
+    - Burst Resonance: 200 gold, Arcane Burst +25% damage and −1 s cooldown (8 → 7 s), a permanent skill upgrade.
+
+    The starting Apprentice's Wand has no bonus.
+  - Purchases and equipment changes save immediately.
+- **Settlement** now banks into the character. The summary shows "XP collected + talent = earned → banked", gold, and "LEVEL UP! 2 → 4: +10 max health, +2 Magic Bolt damage", or progress to the next level. It clears the active run in the same save write. It is applied once per run ID; a saved run whose ID was already settled is dropped on load.
+- **Full save and resume** (schema 2):
+  - **Checkpoints:** expedition start (map generated), every room entry, fight won (with the exact upgrade offer), reward chosen, every room resolution, every merchant purchase.
+  - **On launch** with a saved expedition: "EXPEDITION IN PROGRESS", with Resume or Abandon (counts as a defeat).
+  - **Resuming a fight** restarts it from its entry state and seed. Nothing collected in the unfinished attempt is kept.
+  - **No rerolls:** reward offers, merchant stock and event outcomes are fixed.
+  - **Disclosure:** the resume prompt and the pause menu explain this to the player; the map says the expedition is saved at every room.
+  - **The whole map is stored** in the save and validated on restore: ids, rows, forward-only edges, the route, phase against room type, upgrade ids and stack limits, numbers. A saved run that fails validation is closed like an abandon (25% XP) with the reason shown.
+- **Migration:** schema 2 is written to a new file, `user://system_anomaly_save_v2.json`. The Milestone 3 file is read once (banked XP becomes levels, gold is kept, statistics, settings and history are kept) and never modified, so the stable build (same browser storage) keeps working. A save from a newer version is reported ("written by a newer version") and never overwritten.
+- **Save failures:** a failed checkpoint shows a warning on the map and is retried at the next checkpoint. A failed settlement write offers "Retry saving".
+- **Refactor:** room, settlement and resume panels moved out of `GameFlow` into `RoomPanels`; the save file state into `SaveSession`. `PlayerStats` is now the single stat builder for the player, the run's max health and the town. `GameFlow` is still about 470 lines, because resume, town actions and checkpoints were added.
+- **Bug fix (since Milestone 3):** merchant stock was re-rolled from the player's current upgrades on every redraw, so buying an upgrade's last level changed the remaining stock. Stock is now rolled once per room and saved.
+- **Debug sessions** (`--autostart`, `--room=N`) no longer read or write the save.
+- **Version** 0.4.0-m4.
+
+**Decisions for your review (D7–D16)**
+1. **D7:** level damage applies to Magic Bolt only, not Arcane Burst (+1 on 40 would be negligible).
+2. **D8:** shop items and prices (above). A bought weapon is equipped at once; you can swap back.
+3. **D9:** talent applied once to the total at the end; defeat keeps 25% of the boosted total.
+4. **D10:** no character creation screen or name. The adventurer is created automatically.
+5. **D11:** new save file name for schema 2 (the old file is left as it was).
+6. **D12:** the full map is stored in the save, not regenerated from the seed.
+7. **D13:** an unreadable saved run is closed like an abandon, with an explanation, instead of blocking the whole save.
+8. **D14:** as `CLAUDE.md` specifies, closing the game mid-fight restarts that fight from its entry state. **A player who is about to die can close the game and retry the fight.** Options:
+   - keep it (simple, forgiving; crashes never cost a run);
+   - count an interrupted fight as a defeat on relaunch (strict, but a crash or power cut would cost the run);
+   - allow one free restart per fight, then count it as a defeat.
+9. **D15:** checkpoint failures warn and retry; settlement offers a retry.
+10. **D16:** the town's Enter button is disabled while the save is damaged (the Enter key already was).
+
+**Tests**
+- **151 headless tests pass** (123 before; 28 new):
+  - level curve; +5 health and +1 damage per level;
+  - level bonus is base, so (10 + 2 levels + 2 wand) × 1.25 = 17.5;
+  - player and run agree on max health;
+  - talent rounding and "once";
+  - settlement level-ups;
+  - shop: gold, ownership, equip, the skill and the 50% cooldown floor;
+  - town purchases persist across a relaunch;
+  - new expeditions keep the level but not the upgrades;
+  - entering a dungeon is refused during an expedition;
+  - item data validity;
+  - every checkpoint written to disk;
+  - resume on the map: identical state;
+  - mid-fight quit: the fight restarts with entry health and no partial XP, and replays the same seed;
+  - reward offer never rerolled and gold or heal not paid twice;
+  - merchant purchase kept and stock unchanged;
+  - resolved event cannot be retried; opened treasure pays once;
+  - settlement once across relaunches;
+  - abandon from the resume prompt;
+  - damaged save mid-expedition falls back to the previous checkpoint;
+  - unrestorable run closed;
+  - schema 1 migration (old file untouched);
+  - new character saved immediately;
+  - newer-version save not overwritten;
+  - serializer JSON round trip and 10 kinds of tampered data rejected.
+- **`tools/run_checks.sh --web` passes.** The browser smoke test now also reloads the page and checks that the fight-entry checkpoint survived in browser storage ("Save: expedition restored at checkpoint FIGHT"), that the resume prompt appears, and that pressing 1 resumes the fight.
+- **Visual check** (`capture_screenshots.gd`, viewed by me): character, shop and equipment tabs, resume prompt, settlement with a level-up line.
+
+**Balance evaluation** (bot; not a playtest)
+- **Fresh level-1 character, 40 random routes, seed 6000:**
+  - 29 victories, 4 extractions, 7 defeats (72%; Milestone 3: 67% over 60 runs);
+  - boss completion 29/29;
+  - **boss fights average 89 s.** These are the first full-expedition numbers at 1,500 HP (63 s at 1,100);
+  - health before the boss 80;
+  - estimated 5.2 min per expedition.
+- **XP per expedition** (talent included): victory **584**, extraction 482, defeat 149 (37 banked).
+- **Campaign, one persistent character, 12 expeditions (seed 8000), buying shop items as soon as affordable:** 12/12 victories.
+
+  | After expedition | 1 | 2 | 3 | 5 | 8 | 12 |
+  |---|---|---|---|---|---|---|
+  | Level | 4 | 6 | 8 | 10 | 14 | 17 |
+  | Max health | 115 | 125 | 135 | 145 | 165 | 180 |
+  | Magic Bolt base damage (with wand from run 2) | 13 | 17 | 19 | 21 | 25 | 28 |
+  | Unspent gold | 185 | 289 | 347 | 645 | 1,221 | 1,860 |
+
+  - Health before the boss rose from 81/125 to 170/170.
+  - Boss fights shortened to about 48 s on average.
+- **Reading:**
+  - With the documented curve and the existing enemy XP values (set in Milestone 1 as an in-fight counter), the character grows very fast: about +3 levels from the first victory. Bolt base damage more than doubles within 5 victories (10 → 21, wand included), and the only dungeon becomes easy after about 3–5 runs.
+  - Gold has nothing left to buy after 2–3 victories.
+
+**Proposals. None are applied; your call:**
+1. **Slower level curve (data only):** first level 400 XP, then +200 per level (4× the documented thresholds). At about 584 XP per victory this gives level 2 after 1 victory, 3 after 2, 4 after about 3 and 5 after 5.
+2. **Or keep the curve and lower per-level growth** (for example +3 health and +0.5 bolt damage). This changes the documented values.
+3. **Gold sink:** more shop items in Milestone 5 (for example wand tiers or a second skill), or raise the prices (for example 250 and 350).
+4. **D14:** choose a policy for fights interrupted by closing the game.
+
+**Not done or not verified**
+- **No human playtest.**
+- **Browser coverage:** Chromium only; Firefox and Safari untested.
+- **Browser save timing:** the save survives a reload 2 s after a checkpoint (tested). Closing the tab within a fraction of a second of a checkpoint was not tested; Godot copies files to IndexedDB on the next frame.
+- **Desktop:** resume was tested headless with real files in `user://`, not by hand.
+- **Performance:** not re-measured (combat and rendering code are unchanged apart from stat building).
+
 ## 2026-12-02 — Goblin King health 1,100 → 1,500 (director request)
 
 **Branch:** `claude/goblin-king-hp`. **Merged into `main`** with the director's approval (#4, merge commit `0f91b90`).

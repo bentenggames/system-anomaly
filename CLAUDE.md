@@ -102,10 +102,10 @@ Read this file at the start of each coding session, then `PROJECT_STATUS.md`, `d
   - Seeded DAG built from non-crossing lattice paths, `GENERATOR_VERSION` 1. Bump the version on any generation change.
   - Each room has its own seed, which drives the fight, offers, events, treasure and merchant stock. Rewards are never rerolled.
 - **Saves:**
-  - One JSON envelope, `SaveData.SCHEMA_VERSION` 1: temp file → rename, `.bak`.
+  - One JSON envelope: temp file → rename, `.bak`. `main` uses schema 1; Milestone 4 (`claude/milestone-4`, awaiting approval) uses schema 2 in `system_anomaly_save_v2.json` and migrates schema 1 without modifying it.
   - A corrupt save blocks writes; it is never silently overwritten.
   - Settlement is applied once per run ID.
-  - `active_run` stays null until Milestone 4.
+  - `active_run` is null on `main`. Milestone 4 saves it at every checkpoint (`RunSerializer`, whole map stored).
 - **Audio:** procedural only (`SfxSynth`, `MusicBuilder`, autoload `Audio`), with buses Master, Music and SFX. Ask the director before downloading any third-party asset pack.
 - **Balance policy:**
   - Report proposed nerfs or buffs with evidence; never apply them automatically. Prefer buffing weak options to nerfing strong ones.
@@ -133,11 +133,9 @@ Never omit failed tests, unverified functionality, or deviations from the establ
 
 ## Current status
 See `PROJECT_STATUS.md` for details.
-- Milestones 1, 2 and 3 are human-playtested, approved and merged into `main` (stable build https://bentenggames.github.io/system-anomaly/).
-- Milestone 3 added: town hub; seeded branching map with elites, treasure, events, merchants, rest and extraction; settlement; minimal save of banked rewards, history and settings; procedural audio.
-- Decisions D1–D6 were accepted by the director (2026-12-02).
-- Goblin King health 1,100 → 1,500 (director request) is merged into `main` (#4). The other balance proposals were not applied.
-- Next: Milestone 4 (permanent character) on branch `claude/milestone-4`, started by the director's prompt in a new session.
-- Latest handoff report: `docs/handoffs/2026-12-02-milestone-3-session-handoff.md`.
+- Milestones 1, 2 and 3 are human-playtested, approved and merged into `main` (stable build https://bentenggames.github.io/system-anomaly/). Goblin King health 1,500 is merged (#4).
+- **Milestone 4 (permanent character, full save and resume) is implemented, tested and deployed on `claude/milestone-4`** (dev build https://bentenggames.github.io/system-anomaly/branches/claude-milestone-4/). It is not human-playtested or merged. Decisions D7–D16 and a progression-speed balance question await the director.
+- Save schema 2 lives in `user://system_anomaly_save_v2.json`; the Milestone 3 file is migrated once and never modified.
+- Latest handoff report: `docs/handoffs/2026-12-02-milestone-4.md`.
 - Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`.
 - Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit director direction.

@@ -1,6 +1,6 @@
 # System Anomaly — Decision Record
 
-This is the permanent record of the director's approvals, technical decisions and rejected approaches, collected from the development sessions so far (2026-12-01 to 2026-12-02). A new session should read `CLAUDE.md`, `PROJECT_STATUS.md`, then this file, then `DEVLOG.md`.
+This is the permanent record of the director's approvals, technical decisions and rejected approaches, collected from the development sessions so far (2026-12-01 to 2026-12-02, including Milestone 4). A new session should read `CLAUDE.md`, `PROJECT_STATUS.md`, then this file, then `DEVLOG.md`.
 
 **Roles.** The user is the **game director**: they give milestone briefs, playtest, and approve or reject. Claude acts as **lead developer**: it makes implementation decisions independently, flags deviations, and never merges or expands scope without approval.
 
@@ -21,6 +21,7 @@ This is the permanent record of the director's approvals, technical decisions an
 | 2026-12-02 | Reported "when upgrading a skill it should show descriptions" (implemented), and "there is no sound" (browser audio fixed). Response: "okay good". |
 | 2026-12-02 | **Playtested Milestone 3: "its good".** Approved merging Milestone 3 into `main`. **Accepted D1–D6**: 7 rooms per route; quitting mid-expedition discards the run until Milestone 4; banked XP and gold unused until Milestone 4; elite rewards = rarer offers plus gold; rest = heal 35% or train; procedural audio. |
 | 2026-12-02 | Balance after the playtest: **Goblin King health 1,100 → 1,500.** The director asked for 2,200, then 1,800, then settled on 1,500, and said no re-measurement is needed. The other proposals were not applied. Merged by pull request #4 (`0f91b90`) with the director's approval. |
+| 2026-12-02 | Milestone 4 session: the start prompt said "continue development according to the following milestone requirements" but contained no requirements. Asked; the director chose **"Milestone 4 as documented"** (`CLAUDE.md` and `PROJECT_STATUS.md`) and the branch **`claude/milestone-4`** (instead of the session's assigned branch). |
 
 ## 2. Permanent technical decisions
 
@@ -40,8 +41,17 @@ This is the permanent record of the director's approvals, technical decisions an
 | The map is a seeded DAG, generator version 1; each floor is linked by a monotone lattice path plus optional non-crossing branches | No crossings, dead ends or unreachable rooms by construction. **Bump `GENERATOR_VERSION` on any generation change** |
 | Every map room has its own seed. Fights, offers, events, treasure and merchant stock derive from it | Rewards can never be rerolled; Milestone 4 can restart a fight from its entry checkpoint |
 | Settlement is keyed by run ID, applied exactly once, and written together with the save | `CLAUDE.md` settlement contract |
-| One versioned JSON save (schema 1) at `user://system_anomaly_save.json`, with temp file, rename and `.bak`. A corrupt save uses the backup, or blocks writes until the player chooses "fresh save" (the old file is kept as `.corrupt`) | `CLAUDE.md` persistence contract |
-| The active run is **not** saved in Milestone 3 (`active_run` is always null) | Milestone 3 asked for a minimal save; resume is Milestone 4 scope. Quitting is worse than dying, so it is not exploitable |
+| One versioned JSON save with temp file, rename and `.bak`. A corrupt save uses the backup, or blocks writes until the player chooses "fresh save" (the old file is kept as `.corrupt`) | `CLAUDE.md` persistence contract |
+| **Schema 2 (Milestone 4)** lives in `user://system_anomaly_save_v2.json`: profile (settings), character, history, settled run IDs and the last one, active run. The schema 1 file (`system_anomaly_save.json`) is read once to migrate it and never modified | The stable and dev builds share one browser storage; separate files mean an older build can never block or overwrite a newer save, and vice versa |
+| Migration 1 → 2: banked XP becomes character XP (levels computed with the current curve), banked gold becomes spendable gold, statistics, settings, history and settled IDs are kept | The Milestone 3 town promised that banked XP would count toward levels |
+| The character is plain data (`CharacterState`); only `Settlement` and the town (`TownShop`) change it. A run takes a read-only `Loadout` snapshot when it starts | `CLAUDE.md`: combat never mutates permanent progression |
+| `PlayerStats` is the single stat builder: data base values + level growth (added to base) + item and upgrade modifiers, then `StatSheet` | No duplicated stat logic between player, run and town UI |
+| Expedition checkpoints (`RunState.Phase`): MAP, FIGHT (entry; the fight restarts), REWARD (exact offer saved), ROOM (unresolved room; merchant purchases saved immediately). Saved at expedition start, room entry, fight won, reward chosen, room resolved, merchant purchase | `CLAUDE.md` MVP resume policy; no partial loot, no rerolls |
+| The whole generated map is stored in the save (`RunSerializer`), not regenerated from the seed; every id and index is validated on restore | A later generator version can still resume older runs |
+| Settlement banks into the character and clears `active_run` in the same in-memory change, committed by one write | Settlement and run end always commit together |
+| A saved run whose ID is already settled is dropped on load; a saved run that fails validation is closed like an abandon (25% of its XP) with an explanation | Never settle twice; never block the whole character because of one bad run |
+| Debug sessions (`--autostart`, `--room=N`) never read or write the save | Boot smoke tests and soak tests must not touch the player's save |
+| Merchant stock is rolled once per room and stored | Buying an upgrade's last level used to re-roll the stock (bug found during Milestone 4) |
 | All audio is synthesized in code (`SfxSynth`, `MusicBuilder`) through a global `Audio` service: buses Master, Music and SFX; per-sound voice limits, retrigger intervals and pitch variation | No asset downloads or licences; the director required permission before third-party packs |
 | **The Web build uses stream audio playback** (`audio/general/default_playback_type.web=0`) | Godot's default web "sample" playback produced total silence with generated streams and runtime buses (measured output 0) |
 | Debug-only command-line flags: `--autostart`, `--room=N`, `--invulnerable` | Soak tests, the bot and the performance probes; never reachable in normal play |
@@ -68,6 +78,17 @@ This is the permanent record of the director's approvals, technical decisions an
 - **UX:**
   - Every place that grants or improves an upgrade shows its description: reward cards, merchant, treasure, train, events.
   - Number keys choose options on every panel.
+- **Milestone 4 (pending the director's review; numbered after D1–D6):**
+  - D7: Level damage (+1 per level) applies to Magic Bolt only; Arcane Burst is unchanged by levels.
+  - D8: Shop: Emberglass Wand (150 gold, +2 bolt damage) and Burst Resonance (200 gold, Burst +25% damage, −1 s cooldown); starting Apprentice's Wand (no bonus). A bought weapon is equipped at once and can be swapped back.
+  - D9: The talent's +10% applies once to the expedition's total XP when it ends; a defeat banks 25% of that boosted total.
+  - D10: The character is created automatically on first launch (no creation screen, no name).
+  - D11: Schema 2 uses a new file; the Milestone 3 file is migrated once and left untouched.
+  - D12: The full map is stored in the save.
+  - D13: An unreadable saved run is closed like an abandon, with an explanation.
+  - D14: Quitting mid-fight restarts the fight from its entry state (as `CLAUDE.md` specifies). This lets a player dodge a death by closing the game; flagged for the director.
+  - D15: Checkpoint save failures show a warning on the map and retry at the next checkpoint; settlement offers "Retry saving".
+  - D16: The town's "Enter" button is disabled while the save is damaged.
 
 ## 4. Rejected approaches (and why)
 
@@ -91,11 +112,16 @@ This is the permanent record of the director's approvals, technical decisions an
 | A browser test that only checks the AudioContext state | It passed while the game was silent | The smoke test measures real output (peak ≥ 0.01) through an analyser |
 | Keeping the R-key restart in the expedition flow | Conflicts with run settlement; restarting mid-run would dodge death rules | New runs start from town; the pause menu "Abandon" counts as death |
 | Switching git branches in the working tree while a bot or performance run is in progress | The running Godot process reads project files from disk, so results mix both branches (it happened once; the run was discarded) | Use a separate worktree, or wait for the run to finish |
+| Regenerating the map from its seed when resuming | Any generator change (version bump) would make older saved runs impossible to resume | Store the whole map in the save and validate it |
+| Writing schema 2 into the Milestone 3 file name | The stable build (schema 1) shares the browser storage; it would report the newer save as damaged, and its "fresh save" button would move it aside | A new file name per schema; the old file is only read |
+| Rejecting the whole save when the saved run fails validation | A data change in an update could then lock the player out of their character (backup equally affected) | Validate the run separately; close only that run, with an explanation |
+| Applying the talent per fight or per XP orb | Rounding would accumulate and the bonus could be applied more than once | Applied once to the expedition total at settlement |
+| Running long bot jobs from the working tree while editing | A running Godot process reads project files from disk (happened in Milestone 3) | Run them from a copy of the project in the scratchpad |
 | Verifying the live `github.io` URL from the cloud container | The container's network policy blocks `github.io` | Verify by running the smoke test on the exact files in the `gh-pages` branch, and check the build stamp |
 
 ## 5. Working conventions
 - **Branches:**
-  - one development branch per milestone (`claude/milestone-N`); `main` is stable;
+  - one development branch per milestone (`claude/milestone-N`); `main` is stable. If a session is assigned a different branch name, ask the director which to use (Milestone 4: `claude/milestone-4`);
   - never merge into `main` without the director's explicit approval, and only after all checks pass;
   - merges happen through a pull request.
 - **Every push** to `main` or `claude/**` runs CI and publishes a build.
