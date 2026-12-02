@@ -22,11 +22,12 @@ func _ready() -> void:
 
 
 ## Fills the cards from the run's current offer.
-func show_offer(run: RunState, max_health: float) -> void:
-	_title.text = "ROOM CLEARED"
-	var next := run.expedition.encounters[run.room_index + 1] if run.room_index + 1 < run.room_count() else null
+func show_offer(run: RunState, max_health: float, gold_gained: int = 0) -> void:
+	var elite := run.current() != null and run.current().type == MapNode.Type.ELITE
+	_title.text = "ELITE DEFEATED" if elite else "FIGHT WON"
 	var heal_pct := roundi(run.expedition.heal_on_clear_fraction * 100.0)
-	_subtitle.text = "Health restored +%d%%  (%d / %d)   ·   Next: %s" % [heal_pct, ceili(run.health), roundi(max_health), next.display_name if next != null else "—"]
+	_subtitle.text = "+%d gold   ·   health +%d%%  (%d / %d)%s" % [gold_gained, heal_pct, ceili(run.current_health()), roundi(max_health),
+		"   ·   rarer choices" if elite else ""]
 	for child in _cards.get_children():
 		_cards.remove_child(child)
 		child.queue_free()

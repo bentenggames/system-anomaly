@@ -50,6 +50,7 @@ func physics_update(delta: float) -> void:
 				_strafe_sign = -_strafe_sign  # bumped into something: strafe the other way
 			if cooldown_left <= 0.0 and dist <= cfg.attack_range and enemy.is_on_screen() and enemy.context.is_on_screen(target.global_position):
 				aim_dir = dir
+				Sfx.play(&"telegraph", 1.1)
 				_enter(Phase.WINDUP)
 		Phase.WINDUP:
 			enemy.move_with(Vector2.ZERO, delta)

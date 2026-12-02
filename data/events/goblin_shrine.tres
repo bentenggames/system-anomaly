@@ -1,0 +1,56 @@
+[gd_resource type="Resource" script_class="MysteryEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/data/mystery_event_data.gd" id="1_mystery_event_data"]
+[ext_resource type="Script" path="res://scripts/data/event_option_data.gd" id="2_event_option_data"]
+
+[sub_resource type="Resource" id="Resource_1"]
+script = ExtResource("2_event_option_data")
+label = "Pray at the altar"
+hint = "lose 15 health, gain an upgrade (leans rare)"
+gold_cost = 0
+chance = 1.0
+result_text = "The altar burns you, but power seeps into your staff."
+gold = 0
+health = -15.0
+heal_fraction = 0.0
+upgrade_tier = 2
+fail_text = ""
+fail_gold = 0
+fail_health = 0.0
+
+[sub_resource type="Resource" id="Resource_2"]
+script = ExtResource("2_event_option_data")
+label = "Pocket the trinkets"
+hint = "gain gold"
+gold_cost = 0
+chance = 1.0
+result_text = "You stuff your pockets with goblin loot."
+gold = 30
+health = 0.0
+heal_fraction = 0.0
+upgrade_tier = 0
+fail_text = ""
+fail_gold = 0
+fail_health = 0.0
+
+[sub_resource type="Resource" id="Resource_3"]
+script = ExtResource("2_event_option_data")
+label = "Leave it alone"
+hint = ""
+gold_cost = 0
+chance = 1.0
+result_text = "You leave the altar to its humming."
+gold = 0
+health = 0.0
+heal_fraction = 0.0
+upgrade_tier = 0
+fail_text = ""
+fail_gold = 0
+fail_health = 0.0
+
+[resource]
+script = ExtResource("1_mystery_event_data")
+id = &"goblin_shrine"
+title = "Goblin Shrine"
+text = "A crude altar heaped with stolen trinkets hums with a sickly green light."
+options = Array[ExtResource("2_event_option_data")]([SubResource("Resource_1"), SubResource("Resource_2"), SubResource("Resource_3")])

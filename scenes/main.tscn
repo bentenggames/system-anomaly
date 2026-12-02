@@ -7,10 +7,14 @@
 [ext_resource type="Script" path="res://scripts/ui/perf_overlay.gd" id="5_perf"]
 [ext_resource type="Script" path="res://scripts/ui/reward_overlay.gd" id="6_reward"]
 [ext_resource type="Resource" path="res://data/expeditions/goblin_caverns.tres" id="7_expedition"]
+[ext_resource type="Script" path="res://scripts/data/expedition_data.gd" id="8_expedition_script"]
+[ext_resource type="Script" path="res://scripts/ui/town_screen.gd" id="9_town"]
+[ext_resource type="Script" path="res://scripts/ui/map_screen.gd" id="10_map"]
+[ext_resource type="Script" path="res://scripts/ui/choice_panel.gd" id="11_choice"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
-expedition = ExtResource("7_expedition")
+dungeons = Array[ExtResource("8_expedition_script")]([ExtResource("7_expedition")])
 encounter_scene = ExtResource("2_encounter")
 
 [node name="EncounterHost" type="Node2D" parent="."]
@@ -21,6 +25,18 @@ script = ExtResource("3_hud")
 [node name="Overlay" type="CanvasLayer" parent="."]
 layer = 10
 script = ExtResource("4_overlay")
+
+[node name="Town" type="CanvasLayer" parent="."]
+layer = 6
+script = ExtResource("9_town")
+
+[node name="MapScreen" type="CanvasLayer" parent="."]
+layer = 5
+script = ExtResource("10_map")
+
+[node name="ChoicePanel" type="CanvasLayer" parent="."]
+layer = 10
+script = ExtResource("11_choice")
 
 [node name="RewardOverlay" type="CanvasLayer" parent="."]
 layer = 10

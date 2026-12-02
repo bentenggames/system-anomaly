@@ -13,7 +13,7 @@ Build an original single-player, top-down 2D fantasy action RPG with survivors-s
 ## Core loop
 Town → choose dungeon → select a connected encounter on a generated branching map → fight / choose rewards / rest → defeat boss or extract at a designated node → bank rewards in town → equip and upgrade → unlock harder dungeons.
 
-Regular encounters last 60–90 seconds; an initial expedition should take about 5–10 minutes. Combat rooms are bounded arenas. Health carries between nodes; rest restores some health. Clearing a room pauses combat and offers three distinct temporary upgrades. The player chooses one. Experience orbs earned inside combat may contribute to run XP; avoid adding a second competing upgrade UI in the first prototype.
+Regular encounters last 45–60 seconds (director-approved after the Milestone 2 playtest); an initial expedition should take about 5–10 minutes. Combat rooms are bounded arenas. Health carries between nodes; each won fight restores 10% of max health (20% in Milestone 2, lowered by the director in Milestone 3 once rest stops existed); rest restores more. Clearing a room pauses combat and offers three distinct temporary upgrades. The player chooses one. Experience orbs earned inside combat may contribute to run XP; avoid adding a second competing upgrade UI in the first prototype.
 
 ## Combat contract
 - WASD or arrows move; Space dashes; Q uses the equipped active ability; Escape pauses. Normalize diagonal movement. Support input remapping later.
@@ -47,7 +47,7 @@ Temporary upgrades: +20% auto damage, +15% attack speed, +15% move speed, +1 pro
 - Never bank temporary blessings. Apply settlement exactly once per run ID, even after crash or reload. All accumulated rewards are pending until settlement.
 
 ## Map and content
-Generate a seeded directed acyclic graph with forward-only edges, no unreachable nodes, and at least one path from start to boss. Map moves upward visually. First dungeon: Goblin Caverns, F-rank. Start → branching combat rooms → rest or elite/combat → boss. Aim for 4–6 selected nodes per run; every path reaches boss unless voluntarily extracted. Only connected next nodes may be selected. Later add merchant, treasure, events, hidden dungeons and awakening shrines. One map UI, no traversable overworld in prototype; town is a menu.
+Generate a seeded directed acyclic graph with forward-only edges, no unreachable nodes, and at least one path from start to boss. Map moves upward visually. First dungeon: Goblin Caverns, F-rank. Start → branching combat rooms → rest or elite/combat → boss. Each route visits 7 rooms: 6 floors, then the boss (approved by the director after the Milestone 3 playtest, replacing the original 4–6 nodes; non-fight rooms are short, so this fits the 5–10 minute target); every path reaches boss unless voluntarily extracted. Only connected next nodes may be selected. Milestone 3 (director request) adds elite fights, treasure, mystery events, merchants, rest stops (heal or train an upgrade) and designated extraction nodes. Later add hidden dungeons and awakening shrines. One map UI, no traversable overworld in prototype; town is a menu.
 
 Prototype enemies: chaser, ranged enemy, charging brute. Boss: Goblin King. Auto weapon: Magic Bolt. Active: targeted area blast. Starting talent: Adventurer's Instinct (e.g. +10% XP, applied once to earned XP). Prototype gear: one weapon upgrade bought in town for gold. Keep content original and easy to extend.
 
@@ -82,7 +82,62 @@ Use `user://` not project directory. One versioned JSON save envelope for the pr
 - Boss telegraphs are readable and all starter builds can win without relying on random luck.
 
 ## Working agreement for Claude
-Read this file at the start of each coding session. Inspect existing repository and git status before modifying anything. Do not overwrite unrelated user work or introduce large dependencies without approval. Follow the next incomplete milestone, not the entire roadmap at once. Keep code readable and typed; do not add speculative systems. Run available headless checks/tests and report exact commands, results, and limitations; never claim playtesting if not performed. If Godot is unavailable, still create valid project files and describe how to run locally. Maintain a short `DEVLOG.md` with decisions, completed features, known bugs, and next steps. Update this memory file only for actual agreed design changes, not unapproved scope expansion. Commit only if requested.
+Read this file at the start of each coding session, then `PROJECT_STATUS.md`, `docs/DECISIONS.md` (approvals, decisions, rejected approaches) and the latest `DEVLOG.md` entries. Inspect existing repository and git status before modifying anything. Do not overwrite unrelated user work or introduce large dependencies without approval. Follow the next incomplete milestone, not the entire roadmap at once. Keep code readable and typed; do not add speculative systems. Run available headless checks/tests and report exact commands, results, and limitations; never claim playtesting if not performed. If Godot is unavailable, still create valid project files and describe how to run locally. Maintain a short `DEVLOG.md` with decisions, completed features, known bugs, and next steps. Update this memory file only for actual agreed design changes, not unapproved scope expansion. Commit and push completed work to the milestone branch as the handoff protocol requires; never merge into `main` without the director's explicit approval.
+
+## Permanent technical decisions (details and rejected alternatives in `docs/DECISIONS.md`)
+- **Roles and branches:**
+  - The user is the game director: they approve milestones, playtest, and decide balance changes. Claude is lead developer.
+  - One branch per milestone (`claude/milestone-N`). `main` is the stable branch, changed only by an approved merge through a pull request.
+- **Builds and verification:**
+  - Every push to `main` or `claude/**` runs CI (`.github/workflows/web.yml`) and publishes to the `gh-pages` branch: `main` goes to the site root, other branches to `branches/<branch-with-dashes>/`.
+  - The cloud container cannot open `github.io`. Verify a deployment by smoke-testing the files on `gh-pages` and checking the commit stamp in `index.pck`.
+- **Web export:** single-threaded (GitHub Pages cannot send COOP/COEP headers), GL Compatibility renderer, **stream audio playback** (`audio/general/default_playback_type.web=0`). Sample playback was silent.
+- **Rendering:** placeholder art is rasterized once into cached textures and drawn as `Sprite2D`s; the arena floor is baked into one texture. Do not return to per-entity `_draw()` (it caused severe browser lag). Position nodes before `add_child` (`NodeUtils.add_at`).
+- **Data:**
+  - All tuning lives in typed Resources under `data/`.
+  - All stats go through `StatSheet`: (base + flat) × (1 + percent), then clamped.
+  - Cooldown reductions have a 50% floor.
+  - Movement speed is capped at 320 px/s.
+- **Map:**
+  - Seeded DAG built from non-crossing lattice paths, `GENERATOR_VERSION` 1. Bump the version on any generation change.
+  - Each room has its own seed, which drives the fight, offers, events, treasure and merchant stock. Rewards are never rerolled.
+- **Saves:**
+  - One JSON envelope, `SaveData.SCHEMA_VERSION` 1: temp file → rename, `.bak`.
+  - A corrupt save blocks writes; it is never silently overwritten.
+  - Settlement is applied once per run ID.
+  - `active_run` stays null until Milestone 4.
+- **Audio:** procedural only (`SfxSynth`, `MusicBuilder`, autoload `Audio`), with buses Master, Music and SFX. Ask the director before downloading any third-party asset pack.
+- **Balance policy:**
+  - Report proposed nerfs or buffs with evidence; never apply them automatically. Prefer buffing weak options to nerfing strong ones.
+  - Enjoyable human play beats equal statistics. Rare upgrades and clever combinations may feel exceptionally powerful.
+  - The Milestone 2 upgrade values are the approved baseline.
+- **Honesty:**
+  - Bot runs, screenshots and smoke tests are automated checks, not playtests.
+  - Audio cannot be heard in the cloud container: report measured output only.
+
+## Development Handoff Protocol
+The director shares handoff reports with a separate game design advisor who has no access to the coding session or the repository, so every report must be self-contained.
+
+After every completed milestone or significant development task:
+1. Run the relevant tests (normally `tools/run_checks.sh --web`, plus the bot or performance tools when balance or rendering changed).
+2. Update `DEVLOG.md`.
+3. Update `README.md` if necessary.
+4. Commit the completed work and push it to the working branch.
+5. Verify the deployment where applicable: CI passed, the published build stamp matches the commit, and the smoke test passes on the deployed files.
+6. Generate a comprehensive development handoff report following `HANDOFF_TEMPLATE.md`, and save it as `docs/handoffs/<YYYY-MM-DD>-<topic>.md`.
+7. Stop and wait for the director's playtesting and design approval before starting the next milestone.
+
+For minor changes and balance adjustments, write a shorter report covering the changes, numerical values (before and after), test results, known issues and deployment status.
+
+Never omit failed tests, unverified functionality, or deviations from the established design. Always distinguish implemented, tested, deployed and human-playtested functionality.
 
 ## Current status
-Milestone 1 is merged into `main` (live at https://bentenggames.github.io/system-anomaly/). Milestone 2 (archer, brute, 15 temporary upgrades, a 4-room expedition, and the two-phase Goblin King) is playable on branch `claude/milestone-2` (dev build at `/branches/claude-milestone-2/`). It is not merged and awaits the director's playtest. Read `DEVLOG.md` first. Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`. Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit user direction.
+See `PROJECT_STATUS.md` for details.
+- Milestones 1, 2 and 3 are human-playtested, approved and merged into `main` (stable build https://bentenggames.github.io/system-anomaly/).
+- Milestone 3 added: town hub; seeded branching map with elites, treasure, events, merchants, rest and extraction; settlement; minimal save of banked rewards, history and settings; procedural audio.
+- Decisions D1–D6 were accepted by the director (2026-12-02).
+- Open: which of the Milestone 3 balance proposals to apply. The director chose "apply some" but has not yet said which. Do not apply any until they do.
+- Next: Milestone 4 (permanent character). Do not start until the director asks.
+- Latest handoff report: `docs/handoffs/2026-12-02-milestone-3-session-handoff.md`.
+- Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`.
+- Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit director direction.

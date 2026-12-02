@@ -46,11 +46,13 @@ func test_offers_are_three_distinct_eligible_upgrades() -> void:
 func test_offers_are_deterministic_and_never_rerolled() -> void:
 	var a := RunState.new(expedition, 99)
 	var b := RunState.new(expedition, 99)
+	a.select(a.available_nodes()[0])
+	b.select(b.available_nodes()[0])
 	var first := a.get_offer()
-	check_eq(first, b.get_offer(), "same seed and room give the same offer")
+	check_eq(first, b.get_offer(), "same seed and node give the same offer")
 	check_eq(first, a.get_offer(), "asking again returns the same offer (no reroll)")
 	a.choose(first[0])
-	check(a.get_offer() != first or a.room_index == 1, "a new room rolls a new offer")
+	check(a.pending_offer.is_empty(), "choosing consumes the offer")
 
 
 func test_rarer_upgrades_are_offered_less_often() -> void:

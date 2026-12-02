@@ -9,6 +9,7 @@ var tree: SceneTree
 var failures: PackedStringArray = []
 var checks: int = 0
 var _nodes: Array[Node] = []
+var _files: PackedStringArray = []
 
 
 func check(condition: bool, message: String) -> bool:
@@ -31,6 +32,11 @@ func add_node(node: Node) -> Node:
 	tree.root.add_child(node)
 	_nodes.append(node)
 	return node
+
+
+## Deletes `path` (and its .bak/.tmp/.corrupt siblings) after the test.
+func track_file(path: String) -> void:
+	_files.append(path)
 
 
 func physics_frames(count: int) -> void:
@@ -59,6 +65,11 @@ func cleanup() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	_nodes.clear()
+	for path in _files:
+		for suffix in ["", ".bak", ".tmp", ".corrupt", ".bak.corrupt"]:
+			if FileAccess.file_exists(path + suffix):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
+	_files.clear()
 	tree.paused = false
 	Engine.physics_ticks_per_second = 60
 	await tree.process_frame

@@ -3,6 +3,216 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Milestone 3 approved and merged
+
+- **Director playtest of Milestone 3: "its good".**
+- **Approved:** merging into `main`, and decisions D1–D6 as implemented. `CLAUDE.md` now says 7 rooms per route instead of 4–6.
+- **Balance proposals:** the director chose "apply some" but has not said which. **None are applied.** The Goblin King is still 1,100 HP. To be done on a new branch once the director names them.
+- **Merge:** pull request from `claude/milestone-3` into `main`, after CI passes. The stable deployment is verified below this entry's commit.
+
+## 2026-12-02 — Session-continuity documentation (no gameplay changes)
+
+The director asked that the repository alone be enough for a fresh session to continue.
+
+**Added:**
+- `PROJECT_STATUS.md`: current state, active systems, pending decisions D1–D6, outstanding tasks, known issues, technical debt, the next milestone, and how to verify a deployment.
+- `docs/DECISIONS.md`: every director approval and piece of feedback so far, permanent technical decisions, accepted developer decisions, rejected approaches with reasons, and working conventions.
+
+**Updated:**
+- `CLAUDE.md`: reading order for new sessions; a "Permanent technical decisions" section; working agreement aligned with the handoff protocol (commit and push to the milestone branch; never merge without approval); current status.
+- `HANDOFF_TEMPLATE.md`: update `PROJECT_STATUS.md` and `docs/DECISIONS.md` before each report; list rejected approaches, the exact commands run, and the build stamp checked.
+- `README.md`: links to the project documents.
+
+**Report:** comprehensive handoff report at `docs/handoffs/2026-12-02-milestone-3-session-handoff.md`. It supersedes the earlier Milestone 3 report by including the audio fix and the Train descriptions.
+
+**Recorded here for the first time:**
+- **Cloud environment:** the "system-anomaly" environment's setup script (`tools/install_godot.py --web-templates`) was verified working after a container restart. The Milestone 1 entry said it had not yet run as a real session setup.
+- **Live URL:** the container cannot reach `github.io` (proxy refusal), so the live URL is never opened. Deployments are verified on the `gh-pages` files instead.
+
+**No game code changed.** The deployed game is still `6a87a9a`; later commits are documentation only.
+
+## 2026-12-02 — Fix: no sound in the browser; upgrade descriptions when training
+
+**Director report: "there is no sound".**
+- **Confirmed and fixed.** The browser build triggered sounds (24 playbacks started in a test) but output exactly 0. In Godot 4.7, web builds default to "sample" playback, where the browser plays each sound itself. Our procedurally generated sounds and runtime-created audio buses produced silence in that mode.
+- **Fix:** `audio/general/default_playback_type.web=0` (Stream). Godot now mixes audio itself, exactly as on desktop.
+- **Measured output peak in headless Chromium:**
+
+  | Build | Town music | Fight | Arcane Burst |
+  |---|---|---|---|
+  | Before | 0 | 0 | 0 |
+  | After | 0.057 | 0.083 | 0.36 |
+
+- **No frame-rate cost:** War Camp 37 → 34 FPS (36 → 33 before).
+- **Why the tests missed it:** the browser smoke test only checked that the audio context was "running". It now routes output through an analyser and fails if the peak is below 0.01. Verified that the new check fails on the old build and passes on the fixed one.
+- **Desktop was not affected,** because it always mixes in stream mode.
+- **Still not verified:** I still can't listen to the sound. Levels are measured, not judged by ear.
+
+**Upgrade descriptions** (director request):
+- The rest stop's Train panel now lists what each level of each upgrade adds.
+- The result after training repeats it.
+- A random upgrade from Train, the Goblin Shrine or the Wandering Tinker now shows its description.
+- Reward cards, the merchant and treasure already showed descriptions.
+
+**Checks:** `tools/run_checks.sh --web` passes (123 tests; browser output peak 0.184). The Train panel was checked in a screenshot.
+
+## 2026-12-02 — Development handoff protocol; Milestone 3 handoff report
+
+- The director asked for a self-contained handoff report after every milestone or significant task, to share with a game design advisor who has no access to the session or the repository.
+- Added:
+  - a permanent **Development Handoff Protocol** section in `CLAUDE.md`: test → DEVLOG → README → commit → verify deployment → report → stop and wait for approval;
+  - `HANDOFF_TEMPLATE.md`: the full 10-section format, plus a short format for minor changes;
+  - the first report, `docs/handoffs/2026-12-02-milestone-3.md`.
+- **State at handoff:**
+  - The game code is unchanged since `05fe94e`. That commit is deployed: CI passed, the dev build stamp `05fe94e · claude/milestone-3` was verified, and the browser smoke test passed on the deployed files.
+  - The stable root still serves `cf6390a · main`.
+  - Milestone 3 has not been human-playtested.
+- **Stopped here as instructed.** Milestone 4 will not start until the director's playtest results and design approval arrive.
+
+## 2026-12-02 — Milestone 3: town, branching map, extraction, audio (playable, awaiting playtest)
+
+Branch `claude/milestone-3` (not merged). Dev build:
+https://bentenggames.github.io/system-anomaly/branches/claude-milestone-3/
+
+Before starting, Milestone 2 was merged into `main` (pull request #2, `cf6390a`) after
+the full check suite passed. The stable build was verified on the exact files Pages
+serves (stamp `cf6390a · main`). The Milestone 2 balance values, `active_damage`,
+fractional Bloodthirst healing, Split Bolt targeting, the data-driven tuning and the
+evaluation tool are unchanged and are the baseline.
+
+**Completed**
+- **Seeded branching map** (`scripts/map/`, rules in `MapConfig` inside `data/expeditions/goblin_caverns.tres`):
+  - 6 rows of 2–4 rooms, then the Goblin King. Edges only go up and never cross.
+  - Every room is reachable and every room leads to the boss. Every route has at least 3 fights.
+  - Same seed and generator version give the same map. Failed attempts retry deterministically.
+  - Floor 1 is always a fight. Floor 4 has one exit tunnel. Floor 6 is rest stops plus one exit.
+  - Other rooms are weighted: fight 50, elite 14, mystery 16, treasure 9, merchant 9. Elites start on floor 3, merchants on floor 3 (at most 2), treasure on floor 2.
+  - Fights get harder with depth: each floor draws from the matching tier of the 4 Milestone 2 rooms.
+- **Map screen:** current position, visited path, available rooms (pulsing), and a preview on hover with duration, enemies and rewards. Rooms are picked by click or 1–4 (left to right). Illegal choices are refused.
+- **Rooms:**
+  - Fight: 45–60 s. Reward: 1 of 3 upgrades and 14–22 gold. Heals 10% (was 20%).
+  - Elite: Goblin Captain's Guard (new 220 HP captain) or Brute Pack. Rarer offers (25/45/30 instead of 60/30/12) and 38–50 gold.
+  - Treasure: 25–40 gold and a random upgrade.
+  - Mystery: 5 events (Goblin Shrine, Abandoned Pack, Glowing Mushrooms, Wandering Tinker, Goblin Dice) with gold costs, chances, health costs and upgrades. A health cost never kills: it stops at 1 HP.
+  - Merchant: 3 upgrades priced by rarity (35/55/85), plus a healing draught (30 gold, +30%).
+  - Rest: heal 35%, or train (+1 level to an owned upgrade, or a random new one if you have none).
+  - Exit: leave with everything, or press on.
+  - Boss: the Milestone 2 Goblin King, unchanged.
+  - All room outcomes are seeded per room, so they are never rerolled.
+- **Settlement** (`scripts/run/settlement.gd`), run exactly once per run ID:
+  - Boss victory or extraction: bank 100% of XP and gold.
+  - Death or abandoning: bank 25% of XP (rounded down) and 0 gold.
+  - Upgrades never carry over.
+  - A summary screen lists what was earned and what was banked, then returns to town.
+- **Town hub "Emberwatch":**
+  - Dungeon selection with rank slots F–S. Only F (Goblin Caverns) is open; the others are sealed placeholders.
+  - Character tab: banked XP and gold, statistics. Placeholder text for Milestone 4.
+  - Inventory tab: placeholder.
+  - Expedition history: last 30 runs.
+  - Settings: master, music and SFX volume. Enter starts the dungeon.
+- **Minimal save** (`scripts/persistence/`): one versioned JSON envelope.
+  - Contents: settings, banked XP and gold, statistics, history, settled run IDs. `active_run` is reserved for Milestone 4.
+  - Written to a temp file, then renamed, keeping a `.bak`.
+  - Loaded values are validated (types, ranges, versions).
+  - A corrupt file falls back to the backup. With no valid backup, writes are blocked and the town offers "start a fresh save", which keeps the damaged file as `.corrupt`. It is never silently overwritten.
+  - Saved when an expedition settles and when settings change.
+- **Audio** (`scripts/audio/`, autoload `Audio`):
+  - Master, Music and SFX buses with saved volumes.
+  - 20 sound effects, all synthesized in code at start-up (no files): Magic Bolt, Arcane Burst, enemy hit and death, player hurt, dash, XP pickup, upgrade pick, enemy telegraph, boss charge/volley/slam/summon/roar (phase change), treasure, coins, healing, victory, defeat, menu click.
+  - Per-sound voice limits, retrigger intervals, pitch variation and volume mix.
+  - An 8-bar procedural music loop, built a few milliseconds per frame so it never hitches.
+  - In the browser, sound starts after the first click or key press (autoplay rules).
+- **Tools:** `bot_playtest.gd` now plays whole branching expeditions through the real flow, with `random`, `greedy` and `safe` route policies, and reports the metrics below. `web_smoke_test.cjs` now drives town → map → fight → pause → resume and checks that Web Audio is running. `web_perf.cjs` takes `ROOM=`.
+- **Fights are seeded by their map room** (new): spawns, enemy variation and boss pattern rolls use the room's seed. The same expedition seed replays the same fights, which the Milestone 4 "restart the encounter from its entry checkpoint" rule needs.
+
+**Decisions for your review**
+1. **7 floors per route (6 rooms + boss)**, not the 4–6 nodes in `CLAUDE.md`. Non-fight rooms take about 10 s, so a run is about 5 minutes (bot estimate), at the low end of your 5–10 minute target. Fewer floors would mean fewer route choices. I left `CLAUDE.md` unchanged pending your call.
+2. **Closing the game mid-expedition discards that expedition** (nothing banked, not in history). Full resume is Milestone 4 work in `CLAUDE.md`. This cannot be exploited: quitting is always worse than dying, because death still banks 25% of XP.
+3. **Banked XP and gold have no use yet.** They are shown in town and will feed levels and the shop in Milestone 4.
+4. **Elite reward** is rarer upgrade offers plus more gold. There is no separate loot until equipment exists.
+5. **Rest stop choices** are heal 35% or train one upgrade. These are the "meaningful choice" you asked for, without new systems.
+6. **All sounds and music are generated in code**, so there are no asset licences to track and nothing was downloaded.
+7. **Merchant panel lists what each upgrade does** and the level it would reach, so buying is not a guess.
+
+**Tests**
+- 123 headless tests pass (95 at the end of Milestone 2). They cover:
+  - map validity over many seeds: reachability, no dead ends, forward-only, 3+ fights per route, exits;
+  - same seed → same map; variety across seeds; illegal selection refused;
+  - gold ranges; elite offers leaning rarer; treasure; every event option; event health floor; merchant buying; rest and train; the 10% heal;
+  - every settlement rule, and settling exactly once;
+  - save round trip, missing save, corrupt save → backup, corrupt without backup → reported and not overwritten, invalid values and versions rejected, game blocking writes until the player decides;
+  - every sound generated, buses and volume settings, slider → volume → save, voice limits and retrigger intervals, the music loop;
+  - town → map → fight → reward → map flow, Enter and number keys, pause, death and abandon settlement, a full expedition to a boss victory, extraction banking once, health carried with the 10% heal, upgrades reset between expeditions, seeded fights.
+- `tools/run_checks.sh --web` passes: import, tests, 30 s boot smoke test, Web export, headless Chromium smoke test (town → map → fight → dash → burst → pause holds → resume; Web Audio context "running"; no console errors).
+- Browser save check (scratch script, not in CI): changed the music volume in the exported build, reloaded the page, and the setting persisted.
+- Visual check (`capture_screenshots.gd`, viewed by me): town, settings, map, merchant, rest, exit, event, reward, archer and brute telegraphs, every Goblin King attack warning in both phases, victory settlement, history. Boss warnings are still readable: the volley gap is marked green, phase-2 slams leave escape lanes, and the charge lane locks before the charge.
+
+**Balance evaluation** (`tools/bot_playtest.gd`). The bot plays whole expeditions through the real game. It reads every telegraph perfectly and picks upgrades at random, so it shows whether content is survivable and how systems compare. It says nothing about fun. Final samples use seeded fights, so they are reproducible: 60 random routes (seed 6000), 24 greedy and 24 safe routes (seed 7000). An earlier unseeded set of 88 runs gave the same picture.
+
+| Metric | Random routes (60) | Greedy (24) | Safe (24) |
+|---|---|---|---|
+| Victory / extracted / died | 40 / 6 / 14 | 16 / 2 / 6 | 16 / 3 / 5 |
+| Boss completion (won ÷ reached) | 40/40 | 16/16 | 16/16 |
+| Average expedition (estimate) | 4.8 min (median 5.4) | 5.0 min | 5.0 min |
+| Health before the boss | 80 | 85 | 84 |
+| Upgrade levels at the boss | 4.7 | 4.9 | 4.9 |
+| Boss fight length (wins) | 63 s | 64 s | 63 s |
+| Damage taken: fight / elite / boss | 24.7 / 30.6 / 7.5 | 24.3 / 31.5 / 12.0 | 25.8 / 34.2 / 10.1 |
+| Rest: heals (average) / trains | 16 (+39 HP) / 10 | 8 (+39) / 4 | 8 (+42) / 4 |
+| Gold banked: extraction vs victory | 91 vs 190 | 107 vs 196 | 101 vs 188 |
+
+- **Where runs end:** of 25 deaths, 12 were on floor 5 (the hardest fight tier, just after the floor-4 exit), 7 on floor 1 (the first fight, with no upgrades) and 6 on floors 2–3. No bot died at the boss. Extractions mostly happen at the floor-6 exit with low health.
+- **Elite risk/reward (all 108 runs):**
+
+  | Elites taken | Runs | Won | Died |
+  |---|---|---|---|
+  | 0 | 60 | 72% | 23% |
+  | 1 | 38 | 55% | 26% |
+  | 2+ | 10 | 80% | 10% |
+
+  An elite costs about 6–9 more health than a normal fight. It pays about 2.5× the gold and rarer upgrade offers. Taking elites is moderately risky and well rewarded. Runs that die early never reach an elite, so the 2+ row flatters elites.
+- **Upgrades:** win rate when owned varies more between samples than between upgrades. For example, Sharpened Focus was 58% in one sample and 82% in another, and Volatile Bolts 100% and 40%, with 7–28 runs each. No upgrade is consistently weak or dominant.
+  - Vitality is consistently high (82–92%). It is defensive, and the bot dies to attrition.
+  - Split Bolt is rare, so it showed up in only about 3 runs per sample. There is not enough data.
+  - Pairs that repeatedly won 86–100%: Vitality + Quickcast, Fleet Footed + Swift Step, Fleet Footed + Quickcast, Heavy Bolts + Vitality.
+  - Lowest pairs: Sharpened Focus with Ignite or Venom (40–50%, 4–5 runs). That is too few runs to mean anything.
+- **Routes:** on 300 generated maps there are about 25 distinct routes per map, but 55% of individual decisions have a single option. This includes the final step into the boss, which is always forced. Raising `branch_chance` barely changes this (49% forced at 1.0), because rooms only link to their neighbours above.
+
+**Proposed changes. None are applied; your call after you play:**
+1. **Upgrades: no changes.** The data does not support any nerf or buff, and strong pairs like Fleet Footed + Swift Step are the kind of combination you want to feel powerful.
+2. **Goblin King: no change for now.** The bot never loses to him, but it reads telegraphs perfectly. Boss fights last about as long as in Milestone 2 (63 s vs 59 s) even though players arrive with about one more upgrade. If he feels too easy in your playtest, raise health from 1,100 to 1,250 (data only).
+3. **First fight:** 6% of bot runs die in floor 1 with no upgrades. The Milestone 2 bot also lost runs in that room. If new players die there too, lower Goblin Warren's late spawn cap (data only).
+4. **Route variety:** if routes feel like rails, let rooms connect up to 3 rooms above. This is a generator change, so the generator version would be bumped and the map tests reused.
+5. **Length:** runs are at the low end of 5–10 minutes. Setting `MapConfig.rows` from 6 to 7 adds one floor (about +50 s). Data only.
+
+**Performance** (no regressions)
+
+| Scenario | Milestone 2 | Milestone 3 |
+|---|---|---|
+| Native, software GL, War Camp, last 10 s (35 enemies) | 9.9 ms, 60 draw calls | 8.1 ms, 65 draw calls |
+| Native, boss | 8.4 ms, 47 draw calls | 7.5 ms, 48 draw calls |
+| Native, stress (130 enemies, effect-heavy build) | 13.9 ms, 154 draw calls | 12.3 ms, 167 draw calls |
+| Headless CPU only, stress | 2.3 ms | 1.8 ms |
+| Chromium (SwiftShader), War Camp, 60 s | — | 36 → 33 FPS, 0 errors |
+| Chromium (SwiftShader), boss, 60 s | — | 34 → 36 FPS, 0 errors |
+| Chromium (SwiftShader), first fight, stable `main` vs this build, same machine | 36 FPS in fight, 21 FPS on reward screen | 37 FPS in fight, 21 FPS on reward screen |
+
+The town and map screens run at about 25 FPS in software-rendered Chromium, and the reward screen at 21 FPS. This is the cost of text with shadows under SwiftShader. The stable build shows the same number on its reward screen, so it is not a regression, and it is negligible on a real GPU. Numbers come from a different session than Milestone 2's, so compare trends, not decimals.
+
+**Not done or not verified**
+- No human playtest of Milestone 3. Balance and pacing are hypotheses.
+- **I cannot listen to audio in this environment.** I checked that every sound is generated, routed, limited and volume-controlled, and that the browser's audio context runs. I have not judged how anything sounds. Please report harsh, loud or repetitive sounds.
+- Only Chromium was tested. Firefox and Safari were not.
+- Expedition duration is the bot's estimate: fight time, plus 5 s per map choice and 6 s per panel.
+
+**Known issues**
+- Up to a few "ObjectDB instances leaked at exit" warnings when quitting: sounds still playing at shutdown. Harmless.
+- The stable and dev builds share one browser save, because they are on the same site. Milestone 2 never writes a save, so this is not a problem yet. Later schema changes need a migration.
+- Map icons for elite, treasure and rest are shapes (horns, chest, tent). The legend names them in words.
+- Fight positions can differ by a pixel between replays (physics ordering). Spawns and rolls are identical.
+
+**Next steps:** your playtest of Milestone 3, decisions 1–7 and proposals 1–5 above, then Milestone 4 (permanent character XP and levels, gold use, equipment, full save and resume).
+
 ## 2026-12-02 — Milestone 2 approved
 
 The director playtested Milestone 2 ("fun") and approved:

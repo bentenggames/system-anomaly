@@ -53,6 +53,7 @@ func collect() -> void:
 	if _collected:
 		return
 	_collected = true
+	Sfx.play(&"xp")
 	collected.emit(self, value)
 	queue_free()
 

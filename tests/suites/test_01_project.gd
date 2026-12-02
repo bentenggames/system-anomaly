@@ -91,11 +91,24 @@ func test_data_resources_are_valid() -> void:
 	var expedition := load("res://data/expeditions/goblin_caverns.tres") as ExpeditionData
 	if not check(expedition != null, "expedition loads"):
 		return
-	check(expedition.encounters.size() >= 3, "a short sequence of rooms")
-	check(expedition.encounters[-1].boss != null, "the last room is the boss room")
+	check(expedition.combat_pool.size() >= 3, "several fights in the combat pool")
+	check(not expedition.elite_pool.is_empty(), "elite fights exist")
+	check(expedition.boss_encounter != null and expedition.boss_encounter.boss != null, "a boss encounter")
+	check(expedition.map_config != null and expedition.map_config.rows >= 4, "map rules")
 	check(expedition.offer_count == 3, "three upgrade choices")
-	check(expedition.rarity_weights.size() == 3, "one weight per rarity")
-	for encounter in expedition.encounters:
+	check(expedition.rarity_weights.size() == 3 and expedition.elite_rarity_weights.size() == 3, "one weight per rarity")
+	check_near(expedition.heal_on_clear_fraction, 0.1, 0.0001, "post-fight heal is 10% in Milestone 3")
+	check(expedition.merchant_prices.size() == 3, "one price per rarity")
+	check(expedition.events.size() >= 3, "mystery events")
+	for event in expedition.events:
+		check(event.title != "" and event.options.size() >= 2, "%s has a title and choices" % event.id)
+		for option in event.options:
+			check(option.label != "" and option.chance > 0.0 and option.chance <= 1.0, "%s option valid" % event.id)
+	var all_encounters: Array[EncounterData] = []
+	all_encounters.append_array(expedition.combat_pool)
+	all_encounters.append_array(expedition.elite_pool)
+	all_encounters.append(expedition.boss_encounter)
+	for encounter in all_encounters:
 		var label := encounter.display_name
 		if encounter.boss == null:
 			check(encounter.duration > 0.0, "%s duration positive" % label)

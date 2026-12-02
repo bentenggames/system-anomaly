@@ -181,6 +181,7 @@ func _try_start_dash(move_input: Vector2) -> void:
 	_dash_time_left = data.dash_duration
 	_dash_invuln_left = data.dash_invulnerability
 	dash_cooldown.start()
+	Sfx.play(&"dash")
 	Fx.ring(effects_parent, global_position, BODY_COLOR, 6.0, 22.0, 0.25, 2.0)
 	_spawn_dash_ghosts()
 	var shockwave := stats.get_value(StatSheet.DASH_SHOCKWAVE_DAMAGE)
@@ -226,6 +227,7 @@ func take_damage(amount: float) -> float:
 	if is_dead() or is_invulnerable() or amount <= 0.0:
 		return 0.0
 	var applied := health.take_damage(amount)
+	Sfx.play(&"player_hurt")
 	_hurt_invuln_left = data.hurt_invulnerability
 	_hurt_flash_left = HURT_FLASH_TIME
 	camera.shake(0.45)

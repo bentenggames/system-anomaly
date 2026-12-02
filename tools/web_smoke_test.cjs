@@ -2,9 +2,10 @@
 // Browser smoke test for the Web export.
 //
 // Serves build/web locally, opens it in headless Chromium (software WebGL via
-// SwiftShader), clicks to start, holds movement keys, casts the active ability,
-// pauses, takes screenshots and fails on page errors, engine errors, a covered
-// canvas or frames that stop changing.
+// SwiftShader), goes town -> map -> first fight with the keyboard (Enter, 1),
+// holds movement keys, dashes, casts the active ability, pauses and resumes, takes
+// screenshots and fails on page errors, engine errors, silent audio output, a covered canvas or
+// frames that stop changing.
 //
 //   node tools/web_smoke_test.cjs [build/web] [build/web-screenshots]
 //
@@ -73,15 +74,55 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (tag !== "CANVAS") problems.push(`${when}: element at screen centre is <${tag}>, not the game canvas`);
   };
 
+  // Route everything the engine sends to the speakers through an analyser, so the
+  // test can check that real sound comes out (not just that audio is "running").
+  await page.addInitScript(() => {
+    window.__analyser = null;
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (target, ...rest) {
+      if (typeof AudioDestinationNode !== "undefined" && target instanceof AudioDestinationNode) {
+        if (!window.__analyser) {
+          window.__analyser = target.context.createAnalyser();
+          window.__analyser.fftSize = 2048;
+          connect.call(window.__analyser, target);
+        }
+        return connect.call(this, window.__analyser, ...rest);
+      }
+      return connect.call(this, target, ...rest);
+    };
+  });
+  const audioPeak = () => page.evaluate(async () => {
+    const an = window.__analyser;
+    if (!an) return { state: "no audio output", peak: 0 };
+    const buf = new Float32Array(an.fftSize);
+    let peak = 0;
+    for (let i = 0; i < 20; i++) {
+      an.getFloatTimeDomainData(buf);
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return { state: an.context.state, peak };
+  });
+
   try {
     await page.goto(url);
     // Godot prints its banner once the engine has booted.
     await page.waitForEvent("console", { predicate: (m) => m.text().includes("Godot Engine"), timeout: 90000 });
     await sleep(2500);
-    await shot("01_ready");
+    await shot("01_town");
 
-    await page.mouse.click(640, 360); // focus canvas + start
+    // Click an empty corner: focuses the canvas and unlocks Web Audio (browsers only
+    // allow sound after a user gesture) without pressing a town button.
+    await page.mouse.click(6, 714);
+    await sleep(300);
+    await page.keyboard.press("Enter"); // town -> enter Goblin Caverns
+    await sleep(800);
+    await expectCanvasVisible("on the map");
+    await shot("02_map");
+    if (frames["01_town"].equals(frames["02_map"])) problems.push("Enter did not open the dungeon map");
+    await page.keyboard.press("Digit1"); // first available room (row 0 is always a fight)
     await sleep(500);
+
     await page.keyboard.down("KeyD");
     await page.keyboard.down("KeyW");
     await sleep(900);
@@ -91,23 +132,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await page.keyboard.up("KeyD");
     await sleep(3000);
     await expectCanvasVisible("while playing");
-    await shot("02_playing");
+    await shot("03_playing");
+    if (frames["02_map"].equals(frames["03_playing"])) problems.push("pressing 1 did not start a fight");
 
     await page.mouse.move(800, 420);
     await page.keyboard.press("KeyQ");
     await sleep(120);
-    await shot("03_burst");
-    if (frames["02_playing"].equals(frames["03_burst"])) problems.push("frames did not change: the game is not rendering");
+    await shot("04_burst");
+    if (frames["03_playing"].equals(frames["04_burst"])) problems.push("frames did not change: the game is not rendering");
 
     await page.keyboard.down("KeyA");
     await sleep(1500);
     await page.keyboard.up("KeyA");
     await page.keyboard.press("Escape");
     await sleep(500);
-    await shot("04_paused");
-    await page.keyboard.press("KeyR");
+    await shot("05_paused");
+    await sleep(700);
+    await shot("05b_still_paused");
+    if (!frames["05_paused"].equals(frames["05b_still_paused"])) problems.push("the game kept running while paused");
+    await page.keyboard.press("Escape");
     await sleep(1500);
-    await shot("05_restarted");
+    await shot("06_resumed");
+    if (frames["05b_still_paused"].equals(frames["06_resumed"])) problems.push("Escape did not resume the game");
+    await page.keyboard.press("KeyQ"); // Arcane Burst makes a sound
+    const audio = await audioPeak();
+    console.log(`audio: context ${audio.state}, output peak ${audio.peak.toFixed(3)}`);
+    if (audio.state !== "running") problems.push(`Web Audio is "${audio.state}" after a user gesture`);
+    if (audio.peak < 0.01) problems.push(`no sound reaches the speakers (peak ${audio.peak})`);
   } catch (err) {
     problems.push(`harness: ${err.message}`);
   }
