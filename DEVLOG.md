@@ -3,6 +3,19 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Development handoff protocol; Milestone 3 handoff report
+
+- The director asked for a self-contained handoff report after every milestone or significant task, to share with a game design advisor who has no access to the session or the repository.
+- Added:
+  - a permanent **Development Handoff Protocol** section in `CLAUDE.md`: test → DEVLOG → README → commit → verify deployment → report → stop and wait for approval;
+  - `HANDOFF_TEMPLATE.md`: the full 10-section format, plus a short format for minor changes;
+  - the first report, `docs/handoffs/2026-12-02-milestone-3.md`.
+- **State at handoff:**
+  - The game code is unchanged since `05fe94e`. That commit is deployed: CI passed, the dev build stamp `05fe94e · claude/milestone-3` was verified, and the browser smoke test passed on the deployed files.
+  - The stable root still serves `cf6390a · main`.
+  - Milestone 3 has not been human-playtested.
+- **Stopped here as instructed.** Milestone 4 will not start until the director's playtest results and design approval arrive.
+
 ## 2026-12-02 — Milestone 3: town, branching map, extraction, audio (playable, awaiting playtest)
 
 Branch `claude/milestone-3` (not merged). Dev build:

@@ -84,5 +84,21 @@ Use `user://` not project directory. One versioned JSON save envelope for the pr
 ## Working agreement for Claude
 Read this file at the start of each coding session. Inspect existing repository and git status before modifying anything. Do not overwrite unrelated user work or introduce large dependencies without approval. Follow the next incomplete milestone, not the entire roadmap at once. Keep code readable and typed; do not add speculative systems. Run available headless checks/tests and report exact commands, results, and limitations; never claim playtesting if not performed. If Godot is unavailable, still create valid project files and describe how to run locally. Maintain a short `DEVLOG.md` with decisions, completed features, known bugs, and next steps. Update this memory file only for actual agreed design changes, not unapproved scope expansion. Commit only if requested.
 
+## Development Handoff Protocol
+The director shares handoff reports with a separate game design advisor who has no access to the coding session or the repository, so every report must be self-contained.
+
+After every completed milestone or significant development task:
+1. Run the relevant tests (normally `tools/run_checks.sh --web`, plus the bot or performance tools when balance or rendering changed).
+2. Update `DEVLOG.md`.
+3. Update `README.md` if necessary.
+4. Commit the completed work and push it to the working branch.
+5. Verify the deployment where applicable: CI passed, the published build stamp matches the commit, and the smoke test passes on the deployed files.
+6. Generate a comprehensive development handoff report following `HANDOFF_TEMPLATE.md`, and save it as `docs/handoffs/<YYYY-MM-DD>-<topic>.md`.
+7. Stop and wait for the director's playtesting and design approval before starting the next milestone.
+
+For minor changes and balance adjustments, write a shorter report covering the changes, numerical values (before and after), test results, known issues and deployment status.
+
+Never omit failed tests, unverified functionality, or deviations from the established design. Always distinguish implemented, tested, deployed and human-playtested functionality.
+
 ## Current status
-Milestones 1 and 2 are merged into `main` (stable build at https://bentenggames.github.io/system-anomaly/). Milestone 3 (town hub, seeded branching map with elites/treasure/events/merchants/rest/extraction, settlement and a minimal save of banked rewards, history and settings, procedural audio) is playable on branch `claude/milestone-3` (dev build at `/branches/claude-milestone-3/`). It is not merged and awaits the director's playtest. Pending director decisions are listed in the latest `DEVLOG.md` entry (including 7 floors per route vs. the 4–6 nodes above). Read `DEVLOG.md` first. Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`. Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit user direction.
+Milestones 1 and 2 are merged into `main` (stable build at https://bentenggames.github.io/system-anomaly/). Milestone 3 (town hub, seeded branching map with elites/treasure/events/merchants/rest/extraction, settlement and a minimal save of banked rewards, history and settings, procedural audio) is playable on branch `claude/milestone-3` (dev build at `/branches/claude-milestone-3/`). It is not merged and awaits the director's playtest; the handoff report is `docs/handoffs/2026-12-02-milestone-3.md`. Do not start Milestone 4 until the director approves. Pending director decisions are listed in the latest `DEVLOG.md` entry (including 7 floors per route vs. the 4–6 nodes above). Read `DEVLOG.md` first. Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`. Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit user direction.
