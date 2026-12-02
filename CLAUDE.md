@@ -47,7 +47,7 @@ Temporary upgrades: +20% auto damage, +15% attack speed, +15% move speed, +1 pro
 - Never bank temporary blessings. Apply settlement exactly once per run ID, even after crash or reload. All accumulated rewards are pending until settlement.
 
 ## Map and content
-Generate a seeded directed acyclic graph with forward-only edges, no unreachable nodes, and at least one path from start to boss. Map moves upward visually. First dungeon: Goblin Caverns, F-rank. Start → branching combat rooms → rest or elite/combat → boss. Aim for 4–6 selected nodes per run; every path reaches boss unless voluntarily extracted. Only connected next nodes may be selected. Milestone 3 (director request) adds elite fights, treasure, mystery events, merchants, rest stops (heal or train an upgrade) and designated extraction nodes. Later add hidden dungeons and awakening shrines. One map UI, no traversable overworld in prototype; town is a menu.
+Generate a seeded directed acyclic graph with forward-only edges, no unreachable nodes, and at least one path from start to boss. Map moves upward visually. First dungeon: Goblin Caverns, F-rank. Start → branching combat rooms → rest or elite/combat → boss. Each route visits 7 rooms: 6 floors, then the boss (approved by the director after the Milestone 3 playtest, replacing the original 4–6 nodes; non-fight rooms are short, so this fits the 5–10 minute target); every path reaches boss unless voluntarily extracted. Only connected next nodes may be selected. Milestone 3 (director request) adds elite fights, treasure, mystery events, merchants, rest stops (heal or train an upgrade) and designated extraction nodes. Later add hidden dungeons and awakening shrines. One map UI, no traversable overworld in prototype; town is a menu.
 
 Prototype enemies: chaser, ranged enemy, charging brute. Boss: Goblin King. Auto weapon: Magic Bolt. Active: targeted area blast. Starting talent: Adventurer's Instinct (e.g. +10% XP, applied once to earned XP). Prototype gear: one weapon upgrade bought in town for gold. Keep content original and easy to extend.
 
@@ -133,10 +133,11 @@ Never omit failed tests, unverified functionality, or deviations from the establ
 
 ## Current status
 See `PROJECT_STATUS.md` for details.
-- Milestones 1 and 2 are merged into `main` (stable build https://bentenggames.github.io/system-anomaly/, Milestone 2, no audio).
-- Milestone 3 is implemented, tested and deployed on `claude/milestone-3` (dev build at `/branches/claude-milestone-3/`): town hub, seeded branching map with elites, treasure, events, merchants, rest and extraction; settlement; minimal save of banked rewards, history and settings; procedural audio.
-- Milestone 3 is **not merged** and awaits the director's playtest. Do not start Milestone 4 until the director approves.
-- Pending decisions D1–D6 are listed in `PROJECT_STATUS.md`. They include 7 rooms per route vs the 4–6 nodes above, which is deliberately unchanged here until the director decides.
+- Milestones 1, 2 and 3 are human-playtested, approved and merged into `main` (stable build https://bentenggames.github.io/system-anomaly/).
+- Milestone 3 added: town hub; seeded branching map with elites, treasure, events, merchants, rest and extraction; settlement; minimal save of banked rewards, history and settings; procedural audio.
+- Decisions D1–D6 were accepted by the director (2026-12-02).
+- Open: which of the Milestone 3 balance proposals to apply. The director chose "apply some" but has not yet said which. Do not apply any until they do.
+- Next: Milestone 4 (permanent character). Do not start until the director asks.
 - Latest handoff report: `docs/handoffs/2026-12-02-milestone-3-session-handoff.md`.
 - Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`.
 - Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit director direction.

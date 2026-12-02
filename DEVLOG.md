@@ -3,6 +3,13 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Milestone 3 approved and merged
+
+- **Director playtest of Milestone 3: "its good".**
+- **Approved:** merging into `main`, and decisions D1–D6 as implemented. `CLAUDE.md` now says 7 rooms per route instead of 4–6.
+- **Balance proposals:** the director chose "apply some" but has not said which. **None are applied.** The Goblin King is still 1,100 HP. To be done on a new branch once the director names them.
+- **Merge:** pull request from `claude/milestone-3` into `main`, after CI passes. The stable deployment is verified below this entry's commit.
+
 ## 2026-12-02 — Session-continuity documentation (no gameplay changes)
 
 The director asked that the repository alone be enough for a fresh session to continue.

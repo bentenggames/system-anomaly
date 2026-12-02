@@ -6,14 +6,14 @@
 
 | Item | Value |
 |---|---|
-| Current milestone | **Milestone 3: town, branching map, extraction, audio.** Implemented, tested and deployed. **Awaiting the director's playtest and approval. Not merged.** |
-| Working branch | `claude/milestone-3` (based on `main` at `cf6390a`) |
-| Stable branch | `main`: Milestones 1 and 2 (merge commit `cf6390a`, pull request #2) |
+| Current milestone | **Milestone 3: town, branching map, extraction, audio.** Human-playtested ("its good"), approved and merged into `main`. Milestone 4 not started |
+| Working branch | `claude/milestone-3`, merged into `main`. Milestone 4 will use `claude/milestone-4` |
+| Stable branch | `main`: Milestones 1–3 |
 | Dev build | https://bentenggames.github.io/system-anomaly/branches/claude-milestone-3/ |
-| Stable build | https://bentenggames.github.io/system-anomaly/ (Milestone 2, no audio) |
-| Next milestone | **Milestone 4: permanent character.** Do **not** start until the director approves Milestone 3 |
+| Stable build | https://bentenggames.github.io/system-anomaly/ (Milestone 3) |
+| Next milestone | **Milestone 4: permanent character.** Do **not** start until the director asks |
 | Tests | 123 headless tests, all passing; `tools/run_checks.sh --web` passes |
-| Human playtests | Milestones 1 and 2 (director: "fun"). Milestone 3: none yet (the director has tried the audio and upgrade-description fixes) |
+| Human playtests | Milestones 1, 2 ("fun") and 3 ("its good") |
 
 ## Getting started in a fresh session
 1. Install Godot. The cloud environment "system-anomaly" does this automatically. Otherwise:
@@ -55,26 +55,26 @@
 | Audio (procedural SFX and music, buses, volumes) | `scripts/audio/` | Working on desktop and web (stream playback); levels never judged by ear |
 | Tools: tests, bot playtester, perf probe, screenshots, browser smoke and perf, CI | `tests/`, `tools/`, `.github/workflows/web.yml` | Working |
 
-## Decisions waiting for the director
-- **D1. Route length.** Routes visit 7 rooms (6 + boss), but `CLAUDE.md` says "aim for 4–6 selected nodes". This was chosen to reach the 5–10 minute target with real route choices. `CLAUDE.md` is deliberately unchanged until the director decides.
-- **D2. Quitting mid-expedition.** It discards the run until Milestone 4 adds resume.
-- **D3. Banked XP and gold.** They have no use yet; Milestone 4 adds levels and the shop.
-- **D4. Elite rewards.** Rarer offers plus gold (no item loot yet).
-- **D5. Rest stop.** Heal 35%, or train one upgrade.
-- **D6. Audio.** Procedural audio as the baseline. CC0 packs only with the director's permission.
-- **Balance proposals (none applied; see the Milestone 3 handoff report, section 7.4):**
-  1. no upgrade changes;
-  2. Goblin King health 1,100 → 1,250 only if he feels too easy;
-  3. a lower Goblin Warren enemy cap only if new players die in the first fight;
-  4. up to 3 links per room if routes feel like rails (generator change);
-  5. a 7th floor if runs feel short.
+## Decisions
+- **D1–D6 were accepted by the director on 2026-12-02:**
+  - D1: 7 rooms per route (6 floors + boss);
+  - D2: quitting mid-expedition discards the run until Milestone 4;
+  - D3: banked XP and gold unused until Milestone 4;
+  - D4: elite rewards = rarer offers plus gold;
+  - D5: rest = heal 35% or train;
+  - D6: procedural audio.
+- **Open: balance proposals.** The director chose "apply some" but has not said which. **None are applied.** Options:
+  - Goblin King health 1,100 → 1,250;
+  - an easier first fight (Goblin Warren late cap 30 → 24);
+  - up to 3 links per room (generator version 2);
+  - a 7th floor.
 
-## Outstanding tasks for Milestone 3
-- [ ] Director playtest. Collect feedback on routes, pacing, elites, rest, merchant, extraction, the boss, and **audio levels** (music measures quieter than effects).
-- [ ] Director decisions D1–D6 and balance proposals 1–5. Apply any approved changes, rerun the checks and bot, and send a short handoff report.
-- [ ] Firefox and Safari check of the dev build (only Chromium has been tested).
-- [ ] After approval: open a pull request from `claude/milestone-3` to `main`, merge once CI passes, and verify that the stable build stamp and smoke test pass on the deployed root files.
-- [ ] Update `CLAUDE.md` for any approved design changes (for example D1).
+  Upgrades are not changing.
+
+## Outstanding tasks
+- [ ] Apply whichever balance proposals the director picks, on a new branch. Then rerun the checks and the bot, and send a short handoff report.
+- [ ] Firefox and Safari check (only Chromium has been tested).
+- [ ] Audio levels by ear: music measures quieter than effects.
 
 ## Known issues
 - **Shutdown warnings:** a few "ObjectDB instances leaked at exit" warnings appear on quit (sounds still playing at that moment). Harmless.
@@ -99,7 +99,7 @@
 - **Settlement:** applies to the character (levels, gold); temporary upgrades are still never banked.
 - **Out of scope:** advanced equipment, skill evolution, hidden classes, bloodlines and unique talents remain excluded.
 
-**Risks to address first:** decide D1 and D2 (they shape the checkpoints), split `GameFlow`, plan the save migration, and settle the playtest tuning.
+**Risks to address first:** split `GameFlow`, plan the save migration from schema 1, and settle the open balance proposals.
 
 ## Milestone history
 
@@ -108,7 +108,7 @@
 | 1 | Combat prototype | Merged (#1, `16a10f8`); human-playtested |
 | — | Performance fix (sprite batching) | Merged with Milestone 1; director: "much smoother" |
 | 2 | Archer, brute, 15 upgrades, balance pass, 4-room expedition, Goblin King | Merged (#2, `cf6390a`); human-playtested ("fun") |
-| 3 | Town, seeded map, rooms, settlement, minimal save, procedural audio | On `claude/milestone-3`; awaiting playtest |
+| 3 | Town, seeded map, rooms, settlement, minimal save, procedural audio | Merged; human-playtested ("its good") |
 | 4 | Permanent character, full save and resume | Not started |
 | 5 | Playtest, balance, content (talents, evolutions, classes, dungeons, polish) | Not started |
 

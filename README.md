@@ -11,12 +11,12 @@ Project documents:
 - History: [`DEVLOG.md`](DEVLOG.md)
 - Handoff reports: [`docs/handoffs/`](docs/handoffs/) (format: [`HANDOFF_TEMPLATE.md`](HANDOFF_TEMPLATE.md))
 
-**Current status: Milestone 3 in progress on `claude/milestone-3` (playable, awaiting playtest).**
+**Current status: Milestone 3 complete and merged into `main` (playtested and approved).**
 Start in the town of Emberwatch, enter Goblin Caverns (rank F) and climb a seeded,
 branching map: fights, elite fights, treasure, mystery events, a merchant, rest stops
 and exit tunnels, then the two-phase Goblin King. Rewards are banked in town when an
 expedition ends (win, extraction or death). Procedural sound effects and music.
-`main` holds Milestones 1 and 2. See [`DEVLOG.md`](DEVLOG.md).
+`main` holds Milestones 1–3. See [`PROJECT_STATUS.md`](PROJECT_STATUS.md).
 
 ## Play in your browser
 

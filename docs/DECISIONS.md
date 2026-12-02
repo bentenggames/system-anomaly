@@ -19,7 +19,8 @@ This is the permanent record of the director's approvals, technical decisions an
 | 2026-12-02 | Standing balance policy: report proposed nerfs or buffs with justification and never apply them automatically. Enjoyable human gameplay beats equal statistical performance. Rare upgrades and clever combinations may feel exceptionally powerful. Preserve the approved Milestone 2 values, `active_damage`, fractional Bloodthirst healing, Split Bolt targeting, data-driven tuning, the evaluation tool, and all regression tests. |
 | 2026-12-02 | Asked for the Development Handoff Protocol and the handoff template (now in `CLAUDE.md`). |
 | 2026-12-02 | Reported "when upgrading a skill it should show descriptions" (implemented), and "there is no sound" (browser audio fixed). Response: "okay good". |
-| — | **Pending:** Milestone 3 playtest and approval; the decisions listed in `PROJECT_STATUS.md`. |
+| 2026-12-02 | **Playtested Milestone 3: "its good".** Approved merging Milestone 3 into `main`. **Accepted D1–D6**: 7 rooms per route; quitting mid-expedition discards the run until Milestone 4; banked XP and gold unused until Milestone 4; elite rewards = rarer offers plus gold; rest = heal 35% or train; procedural audio. |
+| 2026-12-02 | Balance proposals: the director chose "apply some" but has not said which. **None are applied yet.** The Goblin King is still 1,100 HP. |
 
 ## 2. Permanent technical decisions
 
@@ -56,7 +57,7 @@ This is the permanent record of the director's approvals, technical decisions an
   - Status effects are tinted with `modulate`, which preserves sprite batching.
   - The Goblin King has no invulnerable phases. Every attack ends in a vulnerable recovery (+50% damage taken).
   - The phase 2 roar happens exactly once.
-- **Milestone 3** (pending the director's playtest):
+- **Milestone 3** (accepted by the director after the playtest, decisions D1–D6):
   - Routes have 6 floors plus the boss (see deviation D1 in `PROJECT_STATUS.md`).
   - Exits are on floors 4 and 6.
   - Elite rewards are rarer offers (25/45/30) plus 38–50 gold.
