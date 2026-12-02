@@ -1,9 +1,15 @@
 extends SceneTree
-## Plays full expeditions (all rooms, upgrade picks, Goblin King) with a heuristic bot
-## through the real game flow and input actions, to get a rough difficulty signal.
+## Plays full branching expeditions (map routes, rooms, upgrade picks, Goblin King)
+## with a heuristic bot through the real game flow and input actions, and reports
+## balance metrics: win rates by route and upgrade, damage per encounter type, health
+## before the boss, elite risk/reward, rest/merchant/extraction effectiveness, duration.
 ##
-##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=10
-##   options: --mode=kite|idle  --seed=N  --room=N (start at room N, e.g. 5 = boss only)
+##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --runs=40
+##   options: --mode=kite|idle  --seed=N  --route=random|greedy|safe
+##            --room=N (fight room N directly; one past the combat pool = boss)
+##   Room decisions: merchant buys healing when hurt, else the best affordable upgrade;
+##   rest heals below 60% health, else trains; exits are taken below 35% health;
+##   events pick a random option; upgrade rewards are picked at random.
 ##
 ## Upgrade balance report (each upgrade alone vs. a no-upgrade baseline, same seeds):
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/bot_playtest.gd -- --eval-upgrades [--seeds=4] [--max]
@@ -22,7 +28,8 @@ const MAX_RUN_SECONDS := 900.0
 var _runs := 10
 var _mode := "kite"
 var _seed := 1000
-var _start_room := 1
+var _start_room := 0
+var _route := "random"
 var _eval := false
 var _eval_seeds := 4
 var _eval_max := false
@@ -39,6 +46,8 @@ func _initialize() -> void:
 			_seed = int(arg.trim_prefix("--seed="))
 		elif arg.begins_with("--room="):
 			_start_room = int(arg.trim_prefix("--room="))
+		elif arg.begins_with("--route="):
+			_route = arg.trim_prefix("--route=")
 		elif arg == "--eval-upgrades":
 			_eval = true
 		elif arg.begins_with("--seeds="):
@@ -53,8 +62,8 @@ func _initialize() -> void:
 
 func _eval_upgrades() -> void:
 	var expedition := load("res://data/expeditions/goblin_caverns.tres") as ExpeditionData
-	var crowd_room := expedition.encounters[3]
-	var boss_room := expedition.encounters[expedition.encounters.size() - 1]
+	var crowd_room := expedition.combat_pool[3]
+	var boss_room := expedition.boss_encounter
 	var configs: Array[Dictionary] = [{"name": "baseline", "stacks": {}}]
 	for upgrade in expedition.upgrade_pool:
 		configs.append({"name": "%s x%d" % [upgrade.id, upgrade.max_stacks if _eval_max else 1],
@@ -109,75 +118,229 @@ func _play_room(expedition: ExpeditionData, data: EncounterData, stacks: Diction
 	return result
 
 
+const MAP_SECONDS_PER_CHOICE := 5.0
+const PANEL_SECONDS := 6.0
+
+
 func _run_all() -> void:
-	var wins := 0
-	var boss_reached := 0
-	var boss_times: Array[float] = []
-	var deaths_by_room := {}
-	print("mode=%s runs=%d start_room=%d" % [_mode, _runs, _start_room])
+	var runs: Array[Dictionary] = []
+	print("mode=%s route=%s runs=%d%s" % [_mode, _route, _runs, "  room=%d" % _start_room if _start_room > 0 else ""])
 	for i in _runs:
 		var r := await _play(_seed + i)
-		if r["won"]:
-			wins += 1
-		else:
-			deaths_by_room[r["room"]] = deaths_by_room.get(r["room"], 0) + 1
-		if r["boss_time"] >= 0.0:
-			boss_reached += 1
-			if r["won"]:
-				boss_times.append(r["boss_time"])
-		print("seed %d  %s  room %d/%d  run %.0fs  boss %s  hp_at_boss %s  min_hp %.0f  kills %d  upgrades: %s" % [
-			_seed + i, "WIN " if r["won"] else "LOSS", r["room"], r["rooms"], r["time"],
-			"%.0fs" % r["boss_time"] if r["boss_time"] >= 0.0 else "-",
-			"%.0f" % r["hp_at_boss"] if r["hp_at_boss"] >= 0.0 else "-", r["min_hp"], r["kills"], r["upgrades"]])
-	var avg_boss := 0.0
-	for t in boss_times:
-		avg_boss += t / boss_times.size()
-	print("SUMMARY mode=%s win_rate=%d/%d boss_reached=%d avg_boss_fight=%.0fs deaths_by_room=%s" % [
-		_mode, wins, _runs, boss_reached, avg_boss, deaths_by_room])
+		runs.append(r)
+		print("seed %d  %-9s floor %d/%d  %3.0fs  hp_before_boss %s  elites %d  rests %d  exit_hp %s  upgrades: %s" % [
+			_seed + i, r["outcome"], r["floor"], r["floors"], r["duration"],
+			"%.0f/%.0f" % [r["hp_before_boss"], r["max_hp_before_boss"]] if r["hp_before_boss"] >= 0.0 else "-",
+			r["elites"], r["rests"], "%.0f" % r["exit_hp"] if r["exit_hp"] >= 0.0 else "-", r["upgrades"]])
+	_report(runs)
 	quit(0)
 
 
 func _play(run_seed: int) -> Dictionary:
 	_rng.seed = run_seed
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate() as GameFlow
+	main.save_path = "user://bot_save_%d.json" % run_seed
 	root.add_child(main)
 	await process_frame
-	main.start_run(run_seed)
-	if _start_room > 1:
-		main.jump_to_room(_start_room - 1)
-	main.begin()
-	var stats := {"min_hp": 100.0, "boss_time": -1.0, "hp_at_boss": -1.0}
-	var elapsed := 0.0
-	while main.screen != GameFlow.Screen.RESULT and elapsed < MAX_RUN_SECONDS:
+	main.enter_dungeon(0, run_seed)
+	if _start_room > 0:
+		main.debug_fight(_start_room)
+	var r := {"hp_before_boss": -1.0, "max_hp_before_boss": -1.0, "exit_hp": -1.0, "elites": 0, "rests": 0, "rest_heal": 0.0,
+		"trains": 0, "merchant_spent": 0, "merchant_heals": 0, "events": 0, "treasures": 0, "choices": 0, "panels": 0, "boss_time": -1.0}
+	var guard := 0.0
+	while main.screen != GameFlow.Screen.SETTLEMENT and guard < MAX_RUN_SECONDS:
 		await physics_frame
-		elapsed += 1.0 / Engine.physics_ticks_per_second
+		guard += 1.0 / Engine.physics_ticks_per_second
 		match main.screen:
+			GameFlow.Screen.MAP:
+				_release()
+				var choice := _pick_node(main.run)
+				r["choices"] += 1
+				var n := main.run.map.node(choice)
+				if n.type == MapNode.Type.BOSS:
+					r["hp_before_boss"] = main.run.current_health()
+					r["max_hp_before_boss"] = main.run.max_health()
+				elif n.type == MapNode.Type.ELITE:
+					r["elites"] += 1
+				main.select_node(choice)
 			GameFlow.Screen.REWARD:
 				_release()
+				r["panels"] += 1
 				main.choose_upgrade(_rng.randi_range(0, main.run.get_offer().size() - 1))
+			GameFlow.Screen.NODE:
+				_release()
+				r["panels"] += 1
+				_resolve_node(main, r)
 			GameFlow.Screen.PLAYING:
 				var encounter := main.encounter
-				if encounter.is_boss_room() and stats["hp_at_boss"] < 0.0:
-					stats["hp_at_boss"] = encounter.player.health.current
-				stats["min_hp"] = minf(stats["min_hp"], encounter.player.health.current)
 				if _mode == "kite" and encounter.is_running():
 					_steer(encounter, encounter.player)
 	_release()
-	var won := main.run_result == Encounter.Result.VICTORY
-	if main.encounter.is_boss_room():
-		stats["boss_time"] = main.encounter.elapsed
-	var upgrades: PackedStringArray = []
-	for entry in main.run.owned():
-		upgrades.append("%s%s" % [entry["upgrade"].id, "x%d" % entry["stacks"] if entry["stacks"] > 1 else ""])
-	var result := {
-		"won": won, "room": main.run.room_index + 1, "rooms": main.run.room_count(), "time": main.run.time,
-		"kills": main.run.kills, "min_hp": stats["min_hp"], "boss_time": stats["boss_time"],
-		"hp_at_boss": stats["hp_at_boss"], "upgrades": ",".join(upgrades),
-	}
+	var run := main.run
+	if run.is_boss_node():
+		r["boss_time"] = main.encounter.elapsed if main.encounter != null else -1.0
+	r["outcome"] = ["in_progress", "victory", "extracted", "defeat"][run.outcome]
+	r["floor"] = run.visited.size()
+	r["floors"] = run.floor_count()
+	r["duration"] = run.time + r["choices"] * MAP_SECONDS_PER_CHOICE + r["panels"] * PANEL_SECONDS
+	r["fight_log"] = run.log.duplicate()
+	r["stacks"] = run.stacks.duplicate()
+	r["gold"] = run.gold
+	r["xp"] = run.xp
+	r["banked_gold"] = main.save.bank["gold"]
+	r["banked_xp"] = main.save.bank["xp"]
+	var names: PackedStringArray = []
+	for id: StringName in run.stacks:
+		names.append("%s%s" % [id, "x%d" % run.stacks[id] if run.stacks[id] > 1 else ""])
+	r["upgrades"] = ",".join(names)
+	var save_path := main.save_path
 	main.queue_free()
 	await process_frame
 	paused = false
-	return result
+	for suffix in ["", ".bak", ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(save_path + suffix))
+	return r
+
+
+## Route policy: random, greedy (elites, treasure, events first) or safe (avoid elites,
+## take rests and merchants when hurt).
+func _pick_node(run: RunState) -> int:
+	var options := Array(run.available_nodes())
+	if _route == "random":
+		return options[_rng.randi_range(0, options.size() - 1)]
+	var hurt := run.current_health() < run.max_health() * 0.5
+	var best: int = options[0]
+	var best_score := -INF
+	for id: int in options:
+		var t := run.map.node(id).type
+		var score := _rng.randf() * 0.5
+		if _route == "greedy":
+			score += {MapNode.Type.ELITE: 5.0, MapNode.Type.TREASURE: 4.0, MapNode.Type.EVENT: 3.0, MapNode.Type.MERCHANT: 2.5,
+				MapNode.Type.COMBAT: 2.0, MapNode.Type.REST: 1.0 if not hurt else 6.0}.get(t, 0.0)
+		else:
+			score += {MapNode.Type.REST: 5.0 if hurt else 2.0, MapNode.Type.MERCHANT: 4.0 if hurt else 2.0, MapNode.Type.TREASURE: 3.0,
+				MapNode.Type.EVENT: 2.0, MapNode.Type.COMBAT: 1.5, MapNode.Type.ELITE: -5.0}.get(t, 0.0)
+		if score > best_score:
+			best_score = score
+			best = id
+	return best
+
+
+func _resolve_node(main: GameFlow, r: Dictionary) -> void:
+	var run := main.run
+	var labels := main.node_option_labels()
+	match main.node_mode:
+		&"treasure":
+			r["treasures"] += 1
+			main.choose_option(0)
+		&"event":
+			r["events"] += 1
+			var enabled: Array[int] = []
+			for i in labels.size():
+				if main.choice_panel.is_option_enabled(i):
+					enabled.append(i)
+			main.choose_option(enabled[_rng.randi_range(0, enabled.size() - 1)])
+		&"merchant":
+			var stock := RunRules.merchant_stock(run)
+			var heal_index := stock.size() - 1
+			var pick := labels.size() - 1  # Leave
+			if run.current_health() < run.max_health() * 0.5 and main.choice_panel.is_option_enabled(heal_index):
+				pick = heal_index
+				r["merchant_heals"] += 1
+			else:
+				var best_price := -1
+				for i in stock.size() - 1:
+					if main.choice_panel.is_option_enabled(i) and int(stock[i]["price"]) > best_price:
+						best_price = stock[i]["price"]
+						pick = i
+			if pick != labels.size() - 1:
+				r["merchant_spent"] += int(stock[pick]["price"])
+			main.choose_option(pick)
+		&"rest":
+			r["rests"] += 1
+			if run.current_health() < run.max_health() * 0.6:
+				var before := run.current_health()
+				main.choose_option(0)
+				r["rest_heal"] += run.current_health() - before
+			else:
+				r["trains"] += 1
+				main.choose_option(1)
+		&"train":
+			main.choose_option(_rng.randi_range(0, labels.size() - 1))
+		&"extraction":
+			r["exit_hp"] = run.current_health()
+			main.choose_option(0 if run.current_health() < run.max_health() * 0.35 else 1)
+		_:
+			main.choose_option(0)
+
+
+func _report(runs: Array[Dictionary]) -> void:
+	var n := float(runs.size())
+	var count := {"victory": 0, "extracted": 0, "defeat": 0}
+	var reached_boss := 0
+	var boss_wins := 0
+	var duration := 0.0
+	var hp_before_boss: Array[float] = []
+	var dmg := {MapNode.Type.COMBAT: [], MapNode.Type.ELITE: [], MapNode.Type.BOSS: []}
+	var by_elites := {}
+	var by_upgrade := {}
+	var rest_count := 0
+	var rest_heal := 0.0
+	var trains := 0
+	var extracted_gold := []
+	var victory_gold := []
+	for r in runs:
+		count[r["outcome"]] = count.get(r["outcome"], 0) + 1
+		duration += r["duration"] / n
+		if r["hp_before_boss"] >= 0.0:
+			reached_boss += 1
+			hp_before_boss.append(r["hp_before_boss"])
+			if r["outcome"] == "victory":
+				boss_wins += 1
+		for entry: Dictionary in r["fight_log"]:
+			if dmg.has(entry["type"]):
+				dmg[entry["type"]].append(entry["damage_taken"])
+		var e := mini(r["elites"], 2)
+		if not by_elites.has(e):
+			by_elites[e] = [0, 0, 0]
+		by_elites[e][0] += 1
+		by_elites[e][1] += 1 if r["outcome"] == "victory" else 0
+		by_elites[e][2] += 1 if r["outcome"] == "defeat" else 0
+		for id: StringName in r["stacks"]:
+			if not by_upgrade.has(id):
+				by_upgrade[id] = [0, 0, 0]
+			by_upgrade[id][0] += 1
+			by_upgrade[id][1] += r["stacks"][id]
+			by_upgrade[id][2] += 1 if r["outcome"] == "victory" else 0
+		rest_count += r["rests"] - r["trains"]
+		rest_heal += r["rest_heal"]
+		trains += r["trains"]
+		if r["outcome"] == "extracted":
+			extracted_gold.append(r["banked_gold"])
+		elif r["outcome"] == "victory":
+			victory_gold.append(r["banked_gold"])
+	var avg := func(values: Array) -> float:
+		var total := 0.0
+		for v in values:
+			total += float(v)
+		return total / maxf(values.size(), 1.0)
+	print("")
+	print("== OUTCOMES: victory %d  extracted %d  defeat %d  (of %d)" % [count["victory"], count["extracted"], count["defeat"], runs.size()])
+	print("   boss reached %d, boss completion %d/%d   avg expedition %.1f min (fights + %.0fs per map choice + %.0fs per panel)" % [
+		reached_boss, boss_wins, reached_boss, duration / 60.0, MAP_SECONDS_PER_CHOICE, PANEL_SECONDS])
+	print("   avg health before boss %.0f" % avg.call(hp_before_boss))
+	print("== DAMAGE PER ENCOUNTER: fight %.1f  elite %.1f  boss %.1f" % [avg.call(dmg[MapNode.Type.COMBAT]), avg.call(dmg[MapNode.Type.ELITE]), avg.call(dmg[MapNode.Type.BOSS])])
+	print("== ROUTES BY ELITES TAKEN (runs / victories / deaths):")
+	for e in by_elites.keys():
+		print("   %s elite%s: %d / %d / %d" % [str(e) + ("+" if e == 2 else ""), "s" if e != 1 else "", by_elites[e][0], by_elites[e][1], by_elites[e][2]])
+	print("== REST / MERCHANT / EXIT: rested %d times (avg +%.0f HP), trained %d times; extracted runs banked avg %.0f gold vs %.0f on victory" % [
+		rest_count, rest_heal / maxf(rest_count, 1.0), trains, avg.call(extracted_gold), avg.call(victory_gold)])
+	print("== UPGRADES (runs owning / total stacks / victories when owned; overall victory rate %.0f%%):" % (100.0 * count["victory"] / n))
+	var ids := by_upgrade.keys()
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return by_upgrade[a][0] > by_upgrade[b][0])
+	for id: StringName in ids:
+		var row: Array = by_upgrade[id]
+		print("   %-16s %3d  %3d  %3.0f%%" % [id, row[0], row[1], 100.0 * row[2] / maxf(row[0], 1.0)])
 
 
 func _steer(encounter: Encounter, player: Player) -> void:

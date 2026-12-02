@@ -34,10 +34,11 @@ func _run() -> void:
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate() as GameFlow
 	root.add_child(main)
 	await process_frame
-	var index := _room - 1
-	var expedition := main.expedition.duplicate() as ExpeditionData
-	expedition.encounters = expedition.encounters.duplicate()
-	var data := expedition.encounters[index].duplicate() as EncounterData
+	main.enter_dungeon(0, 1)
+	var dungeon := main.run.expedition.duplicate() as ExpeditionData
+	dungeon.combat_pool = dungeon.combat_pool.duplicate()
+	var is_boss := _room > dungeon.combat_pool.size()
+	var data := (dungeon.boss_encounter if is_boss else dungeon.combat_pool[_room - 1]).duplicate() as EncounterData
 	if data.boss == null:
 		data.duration = float(_seconds) + 5.0
 	if _stress:
@@ -54,10 +55,13 @@ func _run() -> void:
 			entries.append(copy)
 		data.spawn_table = entries
 		main.run.stacks = {&"split_bolt": 2, &"arc_chain": 2, &"ignite": 2, &"venom": 2, &"volatile_bolts": 2, &"quickcast": 3}
-	expedition.encounters[index] = data
-	main.run.expedition = expedition
-	main.jump_to_room(index)
-	main.begin()
+	if is_boss:
+		dungeon.boss_encounter = data
+		main.run.map.node(main.run.map.boss_id()).encounter = data
+	else:
+		dungeon.combat_pool[_room - 1] = data
+	main.run.expedition = dungeon
+	main.debug_fight(_room)
 	var encounter := main.encounter
 	encounter.player.debug_invulnerable = true
 	print("room=%d (%s) stress=%s" % [_room, data.display_name, _stress])

@@ -34,7 +34,7 @@ func _process(delta: float) -> void:
 
 
 func node_position(n: MapNode) -> Vector2:
-	var area := Rect2(Vector2(40, 30), size - Vector2(80, 60))
+	var area := Rect2(Vector2(40, 36), size - Vector2(80, 88))  # room for labels under the bottom row
 	var rows := maxi(run.map.row_count() - 1, 1)
 	return Vector2(area.position.x + n.x * area.size.x, area.end.y - area.size.y * n.row / rows)
 
