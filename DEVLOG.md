@@ -3,6 +3,37 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Goblin King health 1,100 → 1,500 (director request)
+
+**Branch:** `claude/goblin-king-hp`, based on the Milestone 3 merge. **Not merged into `main`**; it needs the director's approval.
+
+**What the director decided after the Milestone 3 playtest:**
+- Of the five balance proposals, only the boss health changes. Upgrades, the first fight, map branching and floor count stay as they are.
+- The director first asked for double health (2,200), then 1,800, then settled on **1,500 (+36%)**.
+
+**Measurements** (bot, starting build with no upgrades, boss only, 8 seeded fights):
+
+| Goblin King health | Wins | Fight length |
+|---|---|---|
+| 1,100 | 8/8 | 67–104 s (average about 82 s) |
+| 1,800 | 8/8 | 121–164 s (average about 141 s) |
+| 1,500 | not measured | — |
+
+- The director said there was no need to re-measure at 1,500. By proportion it should be about 110 s for a starting build, and about 85 s for a typical mid-run build (that build took 63 s at 1,100).
+- The full-expedition bot run at 1,800 was cancelled. No full-expedition numbers exist for the new health.
+- **Phase 2** still starts at 50% (now 750 HP). Boss timing and patterns are unchanged.
+
+**Checks:** 123 tests pass. CI publishes the branch build to `/branches/claude-goblin-king-hp/`.
+
+**Process note:** a bot run was contaminated when I switched branches while it was reading the project files. It was discarded and rerun. Never switch branches in the working tree while a bot or performance run is in progress.
+
+## 2026-12-02 — Milestone 3 merged into `main`
+
+- Merged by pull request #3, merge commit `7b5f6f5`, after CI passed.
+- **Stable deployment verified:**
+  - the `gh-pages` root carries the stamp `7b5f6f5 · main`;
+  - the smoke test passed on the deployed files, with audio output peak 0.173.
+
 ## 2026-12-02 — Milestone 3 approved and merged
 
 - **Director playtest of Milestone 3: "its good".**

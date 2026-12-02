@@ -7,7 +7,7 @@
 | Item | Value |
 |---|---|
 | Current milestone | **Milestone 3: town, branching map, extraction, audio.** Human-playtested ("its good"), approved and merged into `main`. Milestone 4 not started |
-| Working branch | `claude/milestone-3`, merged into `main`. Milestone 4 will use `claude/milestone-4` |
+| Working branch | `claude/goblin-king-hp`: Goblin King health 1,500, **not merged**. Milestone 3 was merged into `main` (#3, `7b5f6f5`). Milestone 4 will use `claude/milestone-4` |
 | Stable branch | `main`: Milestones 1–3 |
 | Dev build | https://bentenggames.github.io/system-anomaly/branches/claude-milestone-3/ |
 | Stable build | https://bentenggames.github.io/system-anomaly/ (Milestone 3) |
@@ -45,7 +45,7 @@
 |---|---|---|
 | Game flow (town → map → fight → reward → room panels → settlement) | `scripts/game/main.gd` (`GameFlow`) | Working. About 460 lines; split before Milestone 4 |
 | Combat: player, dash, Magic Bolt, Arcane Burst, stats | `scripts/player/`, `scripts/combat/` | Stable since Milestone 2 |
-| Enemies: goblin, archer, brute, Goblin Captain (elite), Goblin King | `scripts/enemies/`, `data/enemies/` | Stable; the Captain is new in Milestone 3 |
+| Enemies: goblin, archer, brute, Goblin Captain (elite), Goblin King | `scripts/enemies/`, `data/enemies/` | Stable; the Captain is new in Milestone 3; Goblin King health 1,500 on `claude/goblin-king-hp` (1,100 on `main`) |
 | Encounters and spawning (seeded per map room) | `scripts/encounter/`, `data/encounters/` | Stable |
 | 15 temporary upgrades and offers | `scripts/run/upgrade_system.gd`, `data/upgrades/` | Approved Milestone 2 balance; unchanged |
 | Map generator, map UI | `scripts/map/`, `scripts/ui/map_*.gd`, `MapConfig` in `data/expeditions/goblin_caverns.tres` | Generator version 1 |
@@ -63,16 +63,12 @@
   - D4: elite rewards = rarer offers plus gold;
   - D5: rest = heal 35% or train;
   - D6: procedural audio.
-- **Open: balance proposals.** The director chose "apply some" but has not said which. **None are applied.** Options:
-  - Goblin King health 1,100 → 1,250;
-  - an easier first fight (Goblin Warren late cap 30 → 24);
-  - up to 3 links per room (generator version 2);
-  - a 7th floor.
-
-  Upgrades are not changing.
+- **Balance after the Milestone 3 playtest (director):**
+  - Goblin King health 1,100 → **1,500**, on branch `claude/goblin-king-hp`. It needs the director's approval to merge into `main`.
+  - The other proposals were not applied: upgrades, first fight, map branching and floor count are unchanged.
 
 ## Outstanding tasks
-- [ ] Apply whichever balance proposals the director picks, on a new branch. Then rerun the checks and the bot, and send a short handoff report.
+- [ ] Director approval to merge `claude/goblin-king-hp` (Goblin King 1,500 HP) into `main`. It is not re-measured at 1,500; the director said that is not needed.
 - [ ] Firefox and Safari check (only Chromium has been tested).
 - [ ] Audio levels by ear: music measures quieter than effects.
 
