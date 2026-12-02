@@ -22,6 +22,7 @@ This is the permanent record of the director's approvals, technical decisions an
 | 2026-12-02 | **Playtested Milestone 3: "its good".** Approved merging Milestone 3 into `main`. **Accepted D1–D6**: 7 rooms per route; quitting mid-expedition discards the run until Milestone 4; banked XP and gold unused until Milestone 4; elite rewards = rarer offers plus gold; rest = heal 35% or train; procedural audio. |
 | 2026-12-02 | Balance after the playtest: **Goblin King health 1,100 → 1,500.** The director asked for 2,200, then 1,800, then settled on 1,500, and said no re-measurement is needed. The other proposals were not applied. Merged by pull request #4 (`0f91b90`) with the director's approval. |
 | 2026-12-02 | Milestone 4 session: the start prompt said "continue development according to the following milestone requirements" but contained no requirements. Asked; the director chose **"Milestone 4 as documented"** (`CLAUDE.md` and `PROJECT_STATUS.md`) and the branch **`claude/milestone-4`** (instead of the session's assigned branch). |
+| 2026-12-02 | Asked "can you playtest it or not" (answer: no; automated checks only). Asked how to open the dev menu (none existed), then: **"add a dev console hidden behind a key, and /help should tell me all the commands"**. Implemented on `claude/milestone-4`: `` ` `` or F2, dev builds only. |
 
 ## 2. Permanent technical decisions
 
@@ -51,6 +52,7 @@ This is the permanent record of the director's approvals, technical decisions an
 | Settlement banks into the character and clears `active_run` in the same in-memory change, committed by one write | Settlement and run end always commit together |
 | A saved run whose ID is already settled is dropped on load; a saved run that fails validation is closed like an abandon (25% of its XP) with an explanation | Never settle twice; never block the whole character because of one bad run |
 | Debug sessions (`--autostart`, `--room=N`) never read or write the save | Boot smoke tests and soak tests must not touch the player's save |
+| Developer console only in development builds: the CI build stamp's branch decides (`main` = off; local builds = on). Commands go through GameFlow and the normal save rules | A playtesting tool must not reach players of the stable build, and must not corrupt saves |
 | Merchant stock is rolled once per room and stored | Buying an upgrade's last level used to re-roll the stock (bug found during Milestone 4) |
 | All audio is synthesized in code (`SfxSynth`, `MusicBuilder`) through a global `Audio` service: buses Master, Music and SFX; per-sound voice limits, retrigger intervals and pitch variation | No asset downloads or licences; the director required permission before third-party packs |
 | **The Web build uses stream audio playback** (`audio/general/default_playback_type.web=0`) | Godot's default web "sample" playback produced total silence with generated streams and runtime buses (measured output 0) |

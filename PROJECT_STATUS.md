@@ -12,7 +12,7 @@
 | Dev build | https://bentenggames.github.io/system-anomaly/branches/claude-milestone-4/ |
 | Stable build | https://bentenggames.github.io/system-anomaly/ (Milestone 3) |
 | Next step | Director playtest of Milestone 4, decisions D7–D16 and the progression-speed question (see "Decisions pending") |
-| Tests | 151 headless tests, all passing; `tools/run_checks.sh --web` passes, including a browser reload-and-resume check |
+| Tests | 160 headless tests, all passing; `tools/run_checks.sh --web` passes, including a browser reload-and-resume check and the dev console |
 | Human playtests | Milestones 1, 2 ("fun") and 3 ("its good"). Milestone 4: none yet |
 
 ## Getting started in a fresh session
@@ -57,6 +57,7 @@
 | Town hub | `scripts/ui/town_screen.gd` | Character, equipment and shop tabs are real now |
 | Audio (procedural SFX and music, buses, volumes) | `scripts/audio/` | Unchanged |
 | Tools: tests, bot (with `--campaign`), perf probe, screenshots, browser smoke and perf, CI | `tests/`, `tools/`, `.github/workflows/web.yml` | Working |
+| Developer console (` or F2, `/help`; dev builds only) | `scripts/game/dev_commands.gd`, `scripts/ui/dev_console.gd` | New (director request); 19 commands |
 
 ## Decisions pending (director)
 Details and reasons in `DEVLOG.md` (Milestone 4 entry) and the handoff report.
@@ -79,6 +80,7 @@ Details and reasons in `DEVLOG.md` (Milestone 4 entry) and the handoff report.
 - [ ] Audio levels by ear: music measures quieter than effects.
 
 ## Known issues
+- **Dev console use is not recorded:** expeditions changed with the console are not marked in the history.
 - **Closing a fight to avoid death (D14):** allowed by the documented resume policy.
 - **Browser save timing (unmeasured):** Godot copies `user://` to IndexedDB on the frame after a write. Reloading 2 s after a checkpoint is verified to work. Closing the tab within a fraction of a second of a checkpoint may lose that checkpoint (the game would resume at the previous one).
 - **Gold sink:** after both shop items are bought, gold has no use.

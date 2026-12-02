@@ -34,6 +34,7 @@ const CHECKPOINT_TEXT := "Your expedition is saved at the start of every room. I
 @onready var town: TownScreen = $Town
 @onready var map_screen: MapScreen = $MapScreen
 @onready var choice_panel: ChoicePanel = $ChoicePanel
+@onready var dev_console: DevConsole = $DevConsole
 
 var session: SaveSession
 var save: SaveData:
@@ -63,6 +64,9 @@ var current_event: MysteryEventData
 ## A saved expedition that failed validation, and why (closed from the lost_run panel).
 var lost_run: Dictionary = {}
 var restore_error: String = ""
+## Developer console (` or F2; dev builds only) and its god-mode switch.
+var dev_commands: DevCommands
+var dev_invulnerable: bool = false
 var _node_actions: Array[Callable] = []
 var _damage_this_fight: float = 0.0
 
@@ -82,6 +86,11 @@ func _ready() -> void:
 	town.buy_requested.connect(func(id: StringName) -> void: buy_item(id))
 	town.equip_requested.connect(func(id: StringName) -> void: equip_item(id))
 	overlay.set_footer(build_label())
+	dev_commands = DevCommands.new(self)
+	dev_console.enabled = DevCommands.is_dev_build(build_stamp())
+	dev_console.command_submitted.connect(_on_dev_command)
+	dev_console.opened.connect(func() -> void: get_tree().paused = true)
+	dev_console.closed.connect(func() -> void: get_tree().paused = screen != Screen.PLAYING)
 	var args := OS.get_cmdline_user_args()
 	var debug_start := "--autostart" in args or Array(args).any(func(a: String) -> bool: return a.begins_with("--room="))
 	# Debug sessions never read or write the player's save.
@@ -257,8 +266,8 @@ func _start_fight() -> void:
 	encounter.finished.connect(_on_encounter_finished)
 	_damage_this_fight = 0.0
 	encounter.player.damaged.connect(func(amount: float) -> void: _damage_this_fight += amount)
-	# Debug/soak-test flag; only settable from the command line, never in normal play.
-	if "--invulnerable" in OS.get_cmdline_user_args():
+	# Debug flags: --invulnerable on the command line, or /god in the dev console.
+	if dev_invulnerable or "--invulnerable" in OS.get_cmdline_user_args():
 		encounter.player.debug_invulnerable = true
 	hud.bind(encounter, run)
 	encounters_started += 1
@@ -339,6 +348,43 @@ func return_to_town() -> void:
 func close_lost_run() -> void:
 	Settlement.settle_unrestorable(save, lost_run, restore_error, character_config)
 	lost_run = {}
+	write_save()
+	_set_screen(Screen.TOWN)
+
+
+# --- Developer console ------------------------------------------------------------
+
+func _on_dev_command(text: String) -> void:
+	var lines := dev_commands.execute(text)
+	print("Dev console: %s -> %s" % [text, lines[0] if not lines.is_empty() else ""])
+	if text.strip_edges().trim_prefix("/").to_lower() == "clear":
+		dev_console.clear()
+		return
+	for line in lines:
+		dev_console.print_line(line)
+
+
+func close_dev_console() -> void:
+	dev_console.close()
+
+
+## Redraws the town or map after a console command changed what they show.
+func refresh_screen() -> void:
+	if screen == Screen.TOWN or screen == Screen.MAP:
+		_set_screen(screen)
+
+
+## Console /reset: a new level-1 character, no expedition, settings kept.
+func dev_reset_save() -> void:
+	if encounter != null:
+		encounter_host.remove_child(encounter)
+		encounter.queue_free()
+		encounter = null
+	run = null
+	lost_run = {}
+	var settings := save.settings
+	session.data = SaveData.new(character_config)
+	session.data.settings = settings
 	write_save()
 	_set_screen(Screen.TOWN)
 
@@ -433,7 +479,7 @@ func _notification(what: int) -> void:
 
 func _set_screen(new_screen: Screen) -> void:
 	screen = new_screen
-	get_tree().paused = screen != Screen.PLAYING
+	get_tree().paused = screen != Screen.PLAYING or dev_console.is_open()
 	var in_fight := screen in [Screen.PLAYING, Screen.PAUSED, Screen.REWARD]
 	hud.visible = in_fight
 	encounter_host.visible = in_fight or screen == Screen.SETTLEMENT and encounter != null
@@ -464,7 +510,12 @@ func _set_screen(new_screen: Screen) -> void:
 ## Version plus optional CI build stamp (res://build_info.txt is written by CI, not committed).
 static func build_label() -> String:
 	var version := str(ProjectSettings.get_setting("application/config/version", "dev"))
-	var info := "local build"
+	var info := build_stamp()
+	return "v%s · %s" % [version, info if info != "" else "local build"]
+
+
+## "<commit> · <branch> · <date>" from CI, or "" for a local build.
+static func build_stamp() -> String:
 	if FileAccess.file_exists("res://build_info.txt"):
-		info = FileAccess.get_file_as_string("res://build_info.txt").strip_edges()
-	return "v%s · %s" % [version, info]
+		return FileAccess.get_file_as_string("res://build_info.txt").strip_edges()
+	return ""

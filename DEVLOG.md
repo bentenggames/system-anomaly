@@ -3,6 +3,39 @@
 Newest entries first. Records decisions, completed work, what was and was not
 tested, known issues and next steps.
 
+## 2026-12-02 — Developer console for playtesting (director request)
+
+**Branch:** `claude/milestone-4` (part of Milestone 4, not merged).
+
+**Director request:** asked whether I can playtest. I can't (automated checks are not playtests), so I offered a dev menu to make testing faster. The director asked for "a dev console hidden behind a key, and /help should tell me all the commands".
+
+**Implemented**
+- **Opening and closing:** `` ` `` (backquote, physical key left of 1) or F2. Esc also closes it.
+- **While open:** the game pauses, and keys typed into the console never reach the game.
+- **Input:** Up/Down recall earlier lines; the `/` is optional.
+- **Availability:** development builds only. CI stamps each build with its branch; on `main` the key does nothing. Local builds count as development builds.
+- **19 commands** (`/help` lists them all):
+  - `/status`, `/gold`, `/xp`, `/level`, `/items`, `/item`;
+  - `/start [seed]`, `/floor <n>`, `/boss`;
+  - `/win`, `/die`, `/god`;
+  - `/heal`, `/rungold`, `/upgrades`, `/upgrade`;
+  - `/reset confirm`, `/clear`.
+- **Commands use the game's own rules and save like the game:**
+  - character changes are written immediately and apply from the next expedition (the current one keeps its loadout snapshot);
+  - expedition changes are saved at the current checkpoint, but never during a fight, so the fight's entry checkpoint stays intact;
+  - `/floor` builds a legal route from the entrance, so a jumped expedition still resumes after a relaunch.
+- **Console printing:** the game prints `Dev console: <command> -> <first result line>` to the console output, which the browser test uses.
+- **Files:** `scripts/game/dev_commands.gd` (commands, testable without the UI), `scripts/ui/dev_console.gd` (the overlay); input action `toggle_dev_console`.
+
+**Checks**
+- **160 tests pass** (151 + 9 new): `/help` lists every command and every listed command exists; the toggle pauses the fight and Esc closes it without pausing the game; it is disabled on `main`; character commands save and survive a relaunch; `/floor` and `/boss` keep the save valid and the boss can be entered after a relaunch; `/win` (fight and boss), `/die` (even in god mode), `/god`; expedition commands save at the map checkpoint; `/reset` needs `confirm`.
+- **Input map test** now includes the console key.
+- **`tools/run_checks.sh --web` passes.** The browser smoke test now opens the console with `` ` ``, types `/win` and checks the fight ends ("Dev console: /win -> Fight won.").
+- **Visual check:** `/help` screenshot (`capture_screenshots.gd`).
+- **Fixed during development:** a test entered the second room assuming it was a fight; on that seed it was not, and the test stopped early but still counted as passed. Restructured so every step runs in a known fight room.
+
+**Note:** cheated expeditions are not marked in the history. The console is meant for testing, so playtest feedback should say whether it was used.
+
 ## 2026-12-02 — Milestone 4: permanent character, save and resume (awaiting playtest)
 
 **Branch:** `claude/milestone-4`, from `main` at `0ba817d` (not merged). **Dev build:** https://bentenggames.github.io/system-anomaly/branches/claude-milestone-4/

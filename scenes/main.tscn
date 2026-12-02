@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://scripts/ui/map_screen.gd" id="10_map"]
 [ext_resource type="Script" path="res://scripts/ui/choice_panel.gd" id="11_choice"]
 [ext_resource type="Resource" path="res://data/character/character_config.tres" id="12_character"]
+[ext_resource type="Script" path="res://scripts/ui/dev_console.gd" id="13_dev_console"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1_main")
@@ -47,3 +48,7 @@ script = ExtResource("6_reward")
 [node name="PerfOverlay" type="CanvasLayer" parent="."]
 layer = 20
 script = ExtResource("5_perf")
+
+[node name="DevConsole" type="CanvasLayer" parent="."]
+layer = 40
+script = ExtResource("13_dev_console")

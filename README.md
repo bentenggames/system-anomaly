@@ -63,6 +63,7 @@ loses focus during a fight.
 | Map: pick a highlighted room | 1–4 (left to right) or click it; hover for a preview |
 | Room choices, reward cards, result screens | 1–5 or click |
 | Performance overlay (FPS, draw calls) | F3 |
+| Developer console (development builds only) | `` ` `` (backquote, left of 1) or F2; type `/help` |
 
 Magic Bolt fires automatically at the nearest enemy within range. WASD uses physical
 key positions, so it also works on AZERTY and similar layouts. The pause menu can
@@ -126,6 +127,34 @@ Playtest feedback that helps most:
 - **Sound:** too loud, too repetitive, annoying? Any sound you missed?
 - **Readability:** can you always tell what's coming, where you are, and what's on cooldown?
 - **Anything confusing or broken.**
+
+## Developer console (playtesting)
+
+Development builds (every `claude/**` branch and local builds) have a hidden console
+for testing. It is disabled in the stable build (`main`). Press `` ` `` (the key left of
+1) or F2 to open or close it; Esc also closes it. The game pauses while it is open.
+Type `/help` to list every command; the `/` is optional and Up/Down recall earlier lines.
+
+| Command | What it does |
+|---|---|
+| `/help` | List every command |
+| `/status` | Show the character and the expedition in progress |
+| `/gold <amount>` | Add banked gold (negative removes) |
+| `/xp <amount>` | Bank XP into the character (levels up) |
+| `/level <n>` | Set the character level |
+| `/items`, `/item <id>` | List shop items; give one for free (weapons are equipped) |
+| `/start [seed]` | In town: start an expedition, optionally with a fixed map seed |
+| `/floor <n>`, `/boss` | On the map: jump so the next room is on floor n (7 = the Goblin King) |
+| `/win`, `/die` | In a fight: win or lose it now |
+| `/god` | Toggle invulnerability in fights |
+| `/heal`, `/rungold <amount>` | During an expedition: full health; add carried gold |
+| `/upgrades`, `/upgrade <id> [levels]` | List expedition upgrades; gain one |
+| `/reset confirm` | Delete the character and any expedition (settings kept) |
+| `/clear` | Clear the console |
+
+Commands change the real save. Character changes (gold, XP, level, items) apply from the
+next expedition; the current one keeps the stats it started with. Rooms skipped with
+`/floor` give nothing.
 
 ## Run locally (optional)
 

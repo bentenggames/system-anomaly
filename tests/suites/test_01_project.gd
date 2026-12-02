@@ -8,7 +8,7 @@ func test_input_actions_are_mapped() -> void:
 		&"move_up": [KEY_W, KEY_UP], &"move_down": [KEY_S, KEY_DOWN],
 		&"dash": [KEY_SPACE], &"ability_active": [KEY_Q],
 		&"pause": [KEY_ESCAPE, KEY_P], &"restart": [KEY_R],
-		&"toggle_debug_overlay": [KEY_F3],
+		&"toggle_debug_overlay": [KEY_F3], &"toggle_dev_console": [KEY_QUOTELEFT, KEY_F2],
 		&"choose_1": [KEY_1], &"choose_2": [KEY_2], &"choose_3": [KEY_3],
 	}
 	for action: StringName in expected:

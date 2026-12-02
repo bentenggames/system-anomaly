@@ -5,7 +5,7 @@
 // SwiftShader), goes town -> map -> first fight with the keyboard (Enter, 1),
 // holds movement keys, dashes, casts the active ability, pauses and resumes, then
 // reloads the page and resumes the saved expedition (fight restarts from its entry
-// checkpoint). Takes screenshots and fails on page errors, engine errors, silent audio
+// checkpoint), and wins that fight with the developer console (/win). Takes screenshots and fails on page errors, engine errors, silent audio
 // output, a covered canvas, frames that stop changing or a save that did not persist.
 //
 //   node tools/web_smoke_test.cjs [build/web] [build/web-screenshots]
@@ -179,6 +179,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await expectCanvasVisible("after resuming");
     await shot("08_resumed_fight");
     if (frames["07_resume_prompt"].equals(frames["08_resumed_fight"])) problems.push("pressing 1 did not resume the fight");
+
+    // Developer console (dev builds only): ` opens it; typing /win wins the fight.
+    const won = page.waitForEvent("console", { predicate: (m) => m.text().includes("Dev console: /win"), timeout: 10000 });
+    await page.keyboard.press("Backquote");
+    await sleep(300);
+    await page.keyboard.type("/win");
+    await page.keyboard.press("Enter");
+    console.log(`dev console: ${(await won).text()}`);
+    await sleep(1500);
+    await shot("09_dev_console_win");
+    if (frames["08_resumed_fight"].equals(frames["09_dev_console_win"])) problems.push("/win in the dev console changed nothing");
   } catch (err) {
     problems.push(`harness: ${err.message}`);
   }
