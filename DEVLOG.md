@@ -5,7 +5,7 @@ tested, known issues and next steps.
 
 ## 2026-12-02 — Goblin King health 1,100 → 1,500 (director request)
 
-**Branch:** `claude/goblin-king-hp`, based on the Milestone 3 merge. **Not merged into `main`**; it needs the director's approval.
+**Branch:** `claude/goblin-king-hp`. **Merged into `main`** with the director's approval (#4, merge commit `0f91b90`).
 
 **What the director decided after the Milestone 3 playtest:**
 - Of the five balance proposals, only the boss health changes. Upgrades, the first fight, map branching and floor count stay as they are.

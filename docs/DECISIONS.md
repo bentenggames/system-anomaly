@@ -20,7 +20,7 @@ This is the permanent record of the director's approvals, technical decisions an
 | 2026-12-02 | Asked for the Development Handoff Protocol and the handoff template (now in `CLAUDE.md`). |
 | 2026-12-02 | Reported "when upgrading a skill it should show descriptions" (implemented), and "there is no sound" (browser audio fixed). Response: "okay good". |
 | 2026-12-02 | **Playtested Milestone 3: "its good".** Approved merging Milestone 3 into `main`. **Accepted D1–D6**: 7 rooms per route; quitting mid-expedition discards the run until Milestone 4; banked XP and gold unused until Milestone 4; elite rewards = rarer offers plus gold; rest = heal 35% or train; procedural audio. |
-| 2026-12-02 | Balance after the playtest: **Goblin King health 1,100 → 1,500.** The director asked for 2,200, then 1,800, then settled on 1,500, and said no re-measurement is needed. The other proposals were not applied. Branch `claude/goblin-king-hp`, not yet merged. |
+| 2026-12-02 | Balance after the playtest: **Goblin King health 1,100 → 1,500.** The director asked for 2,200, then 1,800, then settled on 1,500, and said no re-measurement is needed. The other proposals were not applied. Merged by pull request #4 (`0f91b90`) with the director's approval. |
 
 ## 2. Permanent technical decisions
 

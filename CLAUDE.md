@@ -136,8 +136,8 @@ See `PROJECT_STATUS.md` for details.
 - Milestones 1, 2 and 3 are human-playtested, approved and merged into `main` (stable build https://bentenggames.github.io/system-anomaly/).
 - Milestone 3 added: town hub; seeded branching map with elites, treasure, events, merchants, rest and extraction; settlement; minimal save of banked rewards, history and settings; procedural audio.
 - Decisions D1–D6 were accepted by the director (2026-12-02).
-- Goblin King health 1,100 → 1,500 (director request) is on branch `claude/goblin-king-hp`, **not merged**; it needs the director's approval. The other balance proposals were not applied.
-- Next: Milestone 4 (permanent character). Do not start until the director asks.
+- Goblin King health 1,100 → 1,500 (director request) is merged into `main` (#4). The other balance proposals were not applied.
+- Next: Milestone 4 (permanent character) on branch `claude/milestone-4`, started by the director's prompt in a new session.
 - Latest handoff report: `docs/handoffs/2026-12-02-milestone-3-session-handoff.md`.
 - Install Godot headless with `python3 tools/install_godot.py --web-templates`; run all checks with `tools/run_checks.sh --web`.
 - Working title, balance numbers, engine and settlement rules are recommended defaults; revise after playtesting or explicit director direction.
